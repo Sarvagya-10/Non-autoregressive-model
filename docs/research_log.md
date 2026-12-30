@@ -100,3 +100,26 @@ Reference model: `nn.Transformer`, d=256, 4 heads, FFN 1024, 4+4 layers, V=8000,
 - **M10:** the GLAT/CTC baselines and a deep-encoder/shallow-decoder AR baseline are missing.
 
 **Status:** Stage 0 is complete. The Stage 1/2 drafts are **not accepted** until methodology v1.1 and architecture v0.2 address B1, B2 and M3–M10, and the reviewer re-checks them.
+
+---
+
+## 2026-12-30: Stage 0 pushed; scope narrowed
+
+- Commit `e47e7a4` was checked before pushing: clean tree, no secrets (pattern scan), largest file 61 KB. Pushed to `origin/develop`, the remote's only branch and therefore GitHub's default. `main` will be created from the first reviewed milestone.
+- **Revised directive:** active work is Branch A (CEPR-Net) only. Branches B and C, multimodal work and SLM merging are suspended.
+- **Active roadmap:**
+
+| Stage | Content |
+|---|---|
+| 1 | Revise the design and experiment plan per the reviewer findings |
+| 2 | Reviewer approval |
+| 3 | Minimal implementation |
+| 4 | Unit, gradient and overfit tests |
+| 5 | Four baselines |
+| 6 | Initial controlled experiments |
+| 7 | Decoder configurations |
+| 8 | Ablations A–H |
+| 9 | Independent validation |
+
+- **Binding Stage-1 decisions** are in `docs/stage1_decisions.md` (D1–D8): one parameter-matching rule (±3%, FFN width only), the fair AR protocol (KV cache, greedy main row), the disagreement definitions and their validation, permissive-license-only data with hash-based splits, val_select/val_eval separation, fixed token budgets planned at the measured throughput, and no composite score.
+- **Stage 1 revisions in progress:** architecture v0.2, methodology v1.1, focused literature update.

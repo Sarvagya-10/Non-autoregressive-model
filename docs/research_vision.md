@@ -1,40 +1,50 @@
 # Research Vision
 
-## Question
+## Research objective (revised 2026-12-30)
 
-Can a text-to-text model that generates output the way image models generate images (establish a complete output canvas, predict many positions at once, coordinate them, then refine iteratively) be made competitive with autoregressive (AR) decoding at small scale? And which architectural mechanisms actually contribute?
+> Establish whether **cross-depth encoder communication** and **disagreement-guided parallel refinement** provide measurable benefits for non-autoregressive text generation.
 
-## Framing after the literature review (Stage 1 input)
+Working name: **CEPR-Net**. It is a temporary label and carries no novelty claim.
 
-The literature review ([literature_review.md](literature_review.md)) finds that **each building block already exists individually**:
+## Active architecture (Branch A only)
 
-- masked canvas and length prediction: Mask-Predict/CMLM
-- iterative refinement: Lee et al. 2018 and masked diffusion LMs
-- cross-layer aggregation: Dou 2018, DLCL, transparent attention
-- coarse-to-fine generation: PAIR, NACF
-- multi-decoder and consensus approaches
+1. **Serial encoder:** E1 → E2 → E3 (→ E4). We study how representations evolve with depth.
+2. **Cross-encoder communication:** one mathematically clean mechanism first. It is compared against an otherwise identical, parameter-matched encoder without it.
+3. **Parallel decoder branches:** K branches read the same encoder memory and the same masked output canvas and predict every position simultaneously. There is no autoregressive decoding inside any branch.
+4. **Disagreement-guided iterative refinement:**
+   - Per-position disagreement between branches (e.g. generalised JSD) decides which positions to re-mask and re-predict.
+   - We compare it against confidence-based and fixed schedules, learned selection, and adaptive/learned stopping.
+   - We first **validate** whether disagreement predicts token errors at all.
 
-The project is therefore framed as a **combination and controlled-analysis study**, not as the invention of new primitives. The questions that appear least investigated:
+Decoder configurations to compare in Stage 7: parallel (the initial implementation), hierarchical, iterative, and combined.
 
-1. Does cross-depth encoder communication help **NAR** decoding more than it helps AR decoding?
-2. Do multiple decoder branches that cooperate on **one shared NAR canvas** learn complementary representations? And is **branch disagreement** a better re-masking signal than token confidence (Branch C)?
-3. Can a learned halting criterion reduce refinement passes at fixed quality?
-4. Under honest CPU wall-clock measurement, when does parallel generation actually beat a KV-cached AR baseline?
+## Framing (from the literature review)
 
-## Branches
+The individual building blocks exist:
+- Mask-Predict / CMLM for the canvas and confidence re-masking;
+- DLCL, Dou 2018 and transparent attention for cross-layer aggregation;
+- ensemble/committee disagreement as uncertainty, from the uncertainty-estimation literature.
 
-| Branch | Idea | Priority |
-|---|---|---|
-| A | Serial encoder + cross-encoder attention + decoder branches (parallel / hierarchical / iterative / hybrid) + masked canvas + iterative refinement | Main; implemented first |
-| B | Hierarchical coarse-to-fine parallel generation | After a reproducible Branch A baseline |
-| C | Cooperative multi-decoder generation (cross-decoder attention, gated fusion, consensus, disagreement-based refinement) | After Branch A |
+The open questions are whether these combine usefully for NAR text generation, and whether **inter-branch disagreement** is a better refinement signal than single-model confidence. This is an analysis study, and negative results are reportable outcomes.
 
-## Out of scope until Stage 10
+## Baselines
 
-Merging small language models, multimodal inputs, and multimodal generation.
+1. Small AR Transformer (KV cache, greedy; beam reported separately).
+2. Vanilla NAT.
+3. Mask-Predict.
+4. CEPR-Net.
+
+## Suspended (kept only as future-research notes)
+
+- Branch B: hierarchical parallel generation.
+- Branch C: independent cooperative generation.
+- Multimodal extensions.
+- Merging small language models.
+- Large-scale language modelling.
 
 ## Claims we will not make
 
-- State-of-the-art performance, or competitiveness with large LMs, based on CPU-scale experiments.
-- "Faster than AR" without end-to-end wall-clock latency at batch 1 and at batch 32 against a KV-cached AR baseline.
-- Novelty for any component without a citation check.
+- State-of-the-art results, or competitiveness with large LMs, from CPU-scale experiments.
+- "Faster than AR" without end-to-end CPU wall-clock latency at batch 1 and batch 32 against a KV-cached AR baseline.
+- Novelty for any component without a literature check.
+- That disagreement is an uncertainty signal, before its correlation with actual token errors is measured.
