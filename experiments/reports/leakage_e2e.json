@@ -1,0 +1,298 @@
+{
+  "config": {
+    "salt": "cepr-e2e-v1.1-20261230",
+    "minhash_num_perm": 128,
+    "ngram": 5,
+    "seed": 0,
+    "lsh_bands": 16,
+    "threshold": 0.9,
+    "shingle_hash": "zlib.crc32 mod (2^31-1)",
+    "permutations": "(a x + b) mod (2^31-1), a,b ~ numpy default_rng(seed)",
+    "removal_rule": "every LSH candidate pair with exact char-5gram Jaccard >= 0.9 (superset of minhash-estimate>=0.9 AND exact>=0.9)"
+  },
+  "exact_mr_overlap": {
+    "pairwise_group_overlap": {
+      "train~val_select": 0,
+      "train~val_eval": 0,
+      "train~test": 0,
+      "val_select~val_eval": 0,
+      "val_select~test": 0,
+      "val_eval~test": 0
+    },
+    "train_groups_removed": 0,
+    "train_rows_removed": 0
+  },
+  "delex_mr_overlap_report_only": {
+    "train~val_select": {
+      "delex_groups_shared": 0,
+      "frac_of_val_select_delex_groups": 0.0
+    },
+    "train~val_eval": {
+      "delex_groups_shared": 0,
+      "frac_of_val_eval_delex_groups": 0.0
+    },
+    "train~test": {
+      "delex_groups_shared": 0,
+      "frac_of_test_delex_groups": 0.0
+    },
+    "val_select~val_eval": {
+      "delex_groups_shared": 0,
+      "frac_of_val_eval_delex_groups": 0.0
+    },
+    "val_select~test": {
+      "delex_groups_shared": 0,
+      "frac_of_test_delex_groups": 0.0
+    },
+    "val_eval~test": {
+      "delex_groups_shared": 0,
+      "frac_of_test_delex_groups": 0.0
+    }
+  },
+  "near_duplicates": {
+    "val_select": {
+      "trainMR_vs_evalMR": {
+        "pairs_confirmed": 19,
+        "pairs_with_minhash_est_ge_thr": 8,
+        "train_strings_flagged": 19,
+        "train_rows_flagged": 140,
+        "examples": [
+          {
+            "train": "name[Browns Cambridge], eatType[coffee shop], food[Japanese], customer rating[1 out of 5], area[riverside], familyFriendly[yes], near[Crowne Plaza Hotel]",
+            "eval": "name[Browns Cambridge], eatType[coffee shop], food[Chinese], customer rating[1 out of 5], area[riverside], familyFriendly[yes], near[Crowne Plaza Hotel]",
+            "est": 0.8672,
+            "exact": 0.9038
+          },
+          {
+            "train": "name[Browns Cambridge], eatType[coffee shop], food[Japanese], customer rating[3 out of 5], area[riverside], familyFriendly[yes], near[Crowne Plaza Hotel]",
+            "eval": "name[Browns Cambridge], eatType[coffee shop], food[Chinese], customer rating[3 out of 5], area[riverside], familyFriendly[yes], near[Crowne Plaza Hotel]",
+            "est": 0.8828,
+            "exact": 0.9038
+          },
+          {
+            "train": "name[Browns Cambridge], eatType[coffee shop], food[Japanese], customer rating[5 out of 5], area[city centre], familyFriendly[no], near[Crowne Plaza Hotel]",
+            "eval": "name[Browns Cambridge], eatType[coffee shop], food[Chinese], customer rating[5 out of 5], area[city centre], familyFriendly[no], near[Crowne Plaza Hotel]",
+            "est": 0.875,
+            "exact": 0.9045
+          },
+          {
+            "train": "name[Browns Cambridge], eatType[coffee shop], food[Japanese], customer rating[5 out of 5], area[city centre], familyFriendly[yes], near[Crowne Plaza Hotel]",
+            "eval": "name[Browns Cambridge], eatType[coffee shop], food[Chinese], customer rating[5 out of 5], area[city centre], familyFriendly[yes], near[Crowne Plaza Hotel]",
+            "est": 0.8516,
+            "exact": 0.9051
+          },
+          {
+            "train": "name[Browns Cambridge], eatType[coffee shop], food[Japanese], customer rating[average], area[city centre], familyFriendly[no], near[Crowne Plaza Hotel]",
+            "eval": "name[Browns Cambridge], eatType[coffee shop], food[Chinese], customer rating[average], area[city centre], familyFriendly[no], near[Crowne Plaza Hotel]",
+            "est": 0.8828,
+            "exact": 0.902
+          }
+        ]
+      },
+      "trainMR_vs_evalREF": {
+        "pairs_confirmed": 0,
+        "pairs_with_minhash_est_ge_thr": 0,
+        "train_strings_flagged": 0,
+        "train_rows_flagged": 0,
+        "examples": []
+      },
+      "trainREF_vs_evalMR": {
+        "pairs_confirmed": 0,
+        "pairs_with_minhash_est_ge_thr": 0,
+        "train_strings_flagged": 0,
+        "train_rows_flagged": 0,
+        "examples": []
+      },
+      "trainREF_vs_evalREF": {
+        "pairs_confirmed": 3,
+        "pairs_with_minhash_est_ge_thr": 3,
+        "train_strings_flagged": 3,
+        "train_rows_flagged": 5,
+        "examples": [
+          {
+            "train": "Fitzbillies is a restaurant providing take-away deliveries in the low price range. It is located in the city centre.",
+            "eval": "Fitzbillies is a restaurant providing take-away deliveries in the low price range. It is located in the city centre.",
+            "est": 1.0,
+            "exact": 1.0
+          },
+          {
+            "train": "The Eagle is a restaurant providing take-away deliveries in the low price range. It is located in near Burger King.",
+            "eval": "The Eagle is a restaurant providing take-away deliveries in the low price range. It is located near Burger King",
+            "est": 0.9375,
+            "exact": 0.9123
+          },
+          {
+            "train": "Wildwood is a coffee shop in the low price range. It is located near Ranch.",
+            "eval": "Wildwood is a coffee shop in the low price range. It is located near Ranch.",
+            "est": 1.0,
+            "exact": 1.0
+          }
+        ]
+      }
+    },
+    "val_eval": {
+      "trainMR_vs_evalMR": {
+        "pairs_confirmed": 17,
+        "pairs_with_minhash_est_ge_thr": 10,
+        "train_strings_flagged": 17,
+        "train_rows_flagged": 140,
+        "examples": [
+          {
+            "train": "name[Browns Cambridge], eatType[coffee shop], food[Japanese], customer rating[5 out of 5], area[riverside], familyFriendly[no], near[Crowne Plaza Hotel]",
+            "eval": "name[Browns Cambridge], eatType[coffee shop], food[Chinese], customer rating[5 out of 5], area[riverside], familyFriendly[no], near[Crowne Plaza Hotel]",
+            "est": 0.8828,
+            "exact": 0.9032
+          },
+          {
+            "train": "name[Browns Cambridge], eatType[coffee shop], food[Japanese], customer rating[5 out of 5], area[riverside], familyFriendly[yes], near[Crowne Plaza Hotel]",
+            "eval": "name[Browns Cambridge], eatType[coffee shop], food[Chinese], customer rating[5 out of 5], area[riverside], familyFriendly[yes], near[Crowne Plaza Hotel]",
+            "est": 0.8672,
+            "exact": 0.9038
+          },
+          {
+            "train": "name[Browns Cambridge], eatType[coffee shop], food[Japanese], customer rating[average], area[riverside], familyFriendly[yes], near[Crowne Plaza Hotel]",
+            "eval": "name[Browns Cambridge], eatType[coffee shop], food[Chinese], customer rating[average], area[riverside], familyFriendly[yes], near[Crowne Plaza Hotel]",
+            "est": 0.875,
+            "exact": 0.9013
+          },
+          {
+            "train": "name[The Eagle], eatType[coffee shop], food[English], priceRange[more than £30], customer rating[high], area[riverside], familyFriendly[yes], near[Burger King]",
+            "eval": "name[The Eagle], eatType[coffee shop], food[English], priceRange[more than £30], customer rating[high], area[riverside], familyFriendly[no], near[Burger King]",
+            "est": 0.9141,
+            "exact": 0.9193
+          },
+          {
+            "train": "name[The Eagle], eatType[coffee shop], food[Japanese], priceRange[cheap], customer rating[5 out of 5], area[city centre], familyFriendly[no], near[Burger King]",
+            "eval": "name[The Eagle], eatType[coffee shop], food[Chinese], priceRange[cheap], customer rating[5 out of 5], area[city centre], familyFriendly[no], near[Burger King]",
+            "est": 0.9062,
+            "exact": 0.9074
+          }
+        ]
+      },
+      "trainMR_vs_evalREF": {
+        "pairs_confirmed": 0,
+        "pairs_with_minhash_est_ge_thr": 0,
+        "train_strings_flagged": 0,
+        "train_rows_flagged": 0,
+        "examples": []
+      },
+      "trainREF_vs_evalMR": {
+        "pairs_confirmed": 0,
+        "pairs_with_minhash_est_ge_thr": 0,
+        "train_strings_flagged": 0,
+        "train_rows_flagged": 0,
+        "examples": []
+      },
+      "trainREF_vs_evalREF": {
+        "pairs_confirmed": 9,
+        "pairs_with_minhash_est_ge_thr": 8,
+        "train_strings_flagged": 9,
+        "train_rows_flagged": 10,
+        "examples": [
+          {
+            "train": "Fitzbillies coffee shop that is Fast food and has a price range that is less than £20 in the city centre its family-friendly and low customer rating",
+            "eval": "Fitzbillies coffee shop that is Fast food and has a price range that is less than £20 in the city centre its family-friendly and low customer rating",
+            "est": 1.0,
+            "exact": 1.0
+          },
+          {
+            "train": "Fitzbillies is low price coffee shop serving Japanese food Located in riverside with a customer rating of 5 out of 5 but not family-friendly",
+            "eval": "Fitzbillies is low price coffee shop serving Japanese food Located in riverside with a customer rating of 5 out of 5 but not family-friendly",
+            "est": 1.0,
+            "exact": 1.0
+          },
+          {
+            "train": "If looking for a moderately priced 1 out of 5 star restaurant near the riverside, Travellers Rest Beefeater is a good option - located near Café Adriatic.",
+            "eval": "If looking for a moderately priced 1 out of 5 star restaurant near the riverside, Travellers Rest Beefeater is a good option - located near Café Adriatic.",
+            "est": 1.0,
+            "exact": 1.0
+          },
+          {
+            "train": "The Cotto is a moderately priced coffee shop located near The Portland Arms.",
+            "eval": "Cotto is a moderately priced coffee shop located near The Portland Arms.",
+            "est": 0.9219,
+            "exact": 0.9444
+          },
+          {
+            "train": "The Cricketers is a family-friendly coffee shop located near The Portland Arms.",
+            "eval": "The Cricketers is a family-friendly coffee shop located near The Portland Arms.",
+            "est": 1.0,
+            "exact": 1.0
+          }
+        ]
+      }
+    },
+    "test": {
+      "trainMR_vs_evalMR": {
+        "pairs_confirmed": 0,
+        "pairs_with_minhash_est_ge_thr": 0,
+        "train_strings_flagged": 0,
+        "train_rows_flagged": 0,
+        "examples": []
+      },
+      "trainMR_vs_evalREF": {
+        "pairs_confirmed": 0,
+        "pairs_with_minhash_est_ge_thr": 0,
+        "train_strings_flagged": 0,
+        "train_rows_flagged": 0,
+        "examples": []
+      },
+      "trainREF_vs_evalMR": {
+        "pairs_confirmed": 0,
+        "pairs_with_minhash_est_ge_thr": 0,
+        "train_strings_flagged": 0,
+        "train_rows_flagged": 0,
+        "examples": []
+      },
+      "trainREF_vs_evalREF": {
+        "pairs_confirmed": 16,
+        "pairs_with_minhash_est_ge_thr": 15,
+        "train_strings_flagged": 16,
+        "train_rows_flagged": 16,
+        "examples": [
+          {
+            "train": "A coffee shop that The Wrestlers eat at, with a moderate price range, serves Japanese cuisine, but is not kid friendly and is located near Raja Indian Cuisine in the city centre area.",
+            "eval": "A pub that The Wrestlers eat at, with a moderate price range, serves Japanese cuisine, but is not kid friendly and is located near Raja Indian Cuisine in the city centre area.",
+            "est": 0.8828,
+            "exact": 0.9011
+          },
+          {
+            "train": "Close to Raja Indian Cuisine in riverside, you will find The Wrestlers. A decently priced, child friendly coffee chop and Japanese food establishment.",
+            "eval": "Close to Raja Indian Cuisine in riverside, you will find The Wrestlers. A decently priced, child friendly coffee chop and Japanese food establishment.",
+            "est": 1.0,
+            "exact": 1.0
+          },
+          {
+            "train": "Near Raja Indian Cuisine along the riverside is a family friendly, less than £20 Japanese food place, The Wrestlers.",
+            "eval": "Near Raja Indian Cuisine along the riverside is a family friendly, less than £20 Japanese food place, The Wrestlers.",
+            "est": 1.0,
+            "exact": 1.0
+          },
+          {
+            "train": "Near Raja Indian Cuisine in Riverside is The Wrestlers. It is a Japanese restaurant, has reasonable prices but is not kid friendly.",
+            "eval": "Near Raja Indian Cuisine in Riverside is The Wrestlers. It is a Japanese restaurant, has reasonable prices but is not kid friendly.",
+            "est": 1.0,
+            "exact": 1.0
+          },
+          {
+            "train": "The Cricketers is child friendly near a Ranch and has a Low customer rating",
+            "eval": "The Cricketers is child friendly near a Ranch and has a Low customer rating",
+            "est": 1.0,
+            "exact": 1.0
+          }
+        ]
+      }
+    }
+  },
+  "near_duplicate_removal": {
+    "train_rows_before": 40860,
+    "train_rows_removed": 306,
+    "train_groups_before": 4862,
+    "train_groups_after": 4826,
+    "train_rows_removed_under_strict_est_and_exact_rule": 170
+  },
+  "raw_sha256": {
+    "trainset.csv": "f27d48df45815288ab15619d47a79028c300fbb7f42e373668aba0b98c1d57c6",
+    "devset.csv": "fc26b78cdb849c80545f513b223d1e051138b43882eeb79e3eb153e689c864f9",
+    "testset_w_refs.csv": "edc8db685e39bb9824d5bd70c18b1c9b0412d14b527aa960e2d1c8251ee15ccd"
+  }
+}

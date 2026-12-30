@@ -6,14 +6,12 @@ venv/
 .env
 *.env
 
-# data and artifacts (never committed)
-data/
+# data and artifacts (never committed). Root-anchored so src/data/ (code) is NOT ignored.
+/data/
 *.arrow
 *.parquet
 checkpoints/*
 !checkpoints/.gitkeep
-experiments/logs/*
-!experiments/logs/.gitkeep
 *.pt
 *.bin
 *.safetensors
