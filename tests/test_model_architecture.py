@@ -129,6 +129,7 @@ def test_encoder_layers_and_a2_receive_finite_gradients(model, cfg):
 def test_a2_weights_train_and_stay_stable(model, cfg):
     opt = torch.optim.AdamW(model.parameters(), lr=1e-2)
     s0 = model.encoder.s.detach().clone()
+    a0 = [w.detach().clone() for w in model.encoder.a]
     for step in range(20):
         src, src_pad, tgt, tgt_len = make_batch(cfg, [8, 6], [7, 5], seed=step)
         canvas, select = make_canvas(tgt, tgt_len, generator=torch.Generator().manual_seed(step))
@@ -138,6 +139,8 @@ def test_a2_weights_train_and_stay_stable(model, cfg):
         out["loss"].backward()
         opt.step()
     assert not torch.equal(model.encoder.s.detach(), s0), "mix weights must be trainable"
+    assert all(not torch.equal(w.detach(), w0) for w, w0 in zip(model.encoder.a, a0)), \
+        "DLCL input-aggregation weights must be trainable"
     assert all(torch.isfinite(w).all() for w in model.encoder.a)
     alpha = model.encoder.mix_weights()
     assert torch.isfinite(alpha).all() and math.isclose(float(alpha.sum()), 1.0, abs_tol=1e-5)

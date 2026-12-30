@@ -128,7 +128,7 @@ def test_generation_never_selects_padding_and_emits_no_specials(model, cfg):
     lengths = torch.tensor([1, 5, 11, 16])
     for policy in ("jsd", "confidence", "random", "combined"):
         r = generate(model, src, src_pad, n_passes=4, policy=policy, lengths=lengths,
-                     record_trace=True)
+                     sent_ids=torch.arange(4), record_trace=True)
         valid = torch.arange(r.tokens.shape[1])[None] < r.lengths[:, None]
         for tr in r.trace:
             assert not (tr["selected"] & ~valid).any()

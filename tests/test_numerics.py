@@ -26,8 +26,9 @@ def test_jsd_identical_distributions_is_zero():
     for scale in SCALES:
         lg = torch.randn(5, 4090) * scale
         lp = F.log_softmax(lg, -1)
-        d = generalized_jsd(torch.stack([lp, lp, lp], 0))
-        assert torch.isfinite(d).all() and (d.abs() < 1e-6).all(), (scale, d)
+        for k in (2, 3, 4):
+            d = generalized_jsd(torch.stack([lp] * k, 0))
+            assert (d == 0).all(), (scale, k, d.abs().max())  # EXACTLY zero (Stage-2 C6 / S3 MJ1)
 
 
 def test_jsd_nearly_identical_is_small_positive():
@@ -37,7 +38,8 @@ def test_jsd_nearly_identical_is_small_positive():
     d = pairwise_js(lp1, lp2)
     assert torch.isfinite(d).all() and (d >= 0).all() and (d < 1e-5).all()
     ref = _js_reference(lg, lp2)  # lp2 is a valid logit vector for the same distribution
-    assert torch.allclose(d.double(), ref, atol=1e-7)
+    rel = ((d.double() - ref).abs() / ref).max()
+    assert rel < 1e-2, rel  # relative precision even at d ~ 1e-7 (old absolute form: ~100%)
     assert (d > 0).any(), "a genuinely different pair must register non-zero divergence"
 
 

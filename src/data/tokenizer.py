@@ -90,6 +90,11 @@ class E2ETokenizer:
 
     def decode(self, ids: Sequence[int]) -> str:
         ids = [int(i) for i in ids]
+        # Stage-3 review MJ2: an id outside the realised vocabulary is a model/tokenizer
+        # mismatch and must fail loudly, not decode silently to ''.
+        bad = [i for i in ids if i < 0 or i >= self.vocab_size]
+        if bad:
+            raise ValueError(f"token ids outside the tokenizer vocabulary (V_real={self.vocab_size}): {bad[:5]}")
         return self._tok.decode(ids, skip_special_tokens=True).strip()
 
 

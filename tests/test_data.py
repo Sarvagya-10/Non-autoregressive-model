@@ -16,6 +16,10 @@ from src.data.synthetic import (
 from src.data.tokenizer import SPECIAL_TOKENS, E2ETokenizer, normalize_text, train_tokenizer
 
 HAVE_PROCESSED = all(e2e.processed_path(s).exists() for s in e2e.SPLITS) and e2e.tokenizer_path().exists()
+# Stage-3 review m10: with REQUIRE_DATA=1 (used for every recorded stage run) missing data is a FAILURE.
+import os  # noqa: E402
+if os.environ.get("REQUIRE_DATA") == "1" and not HAVE_PROCESSED:
+    raise RuntimeError("REQUIRE_DATA=1 but processed E2E data is missing; run `python -m src.data.e2e --prepare`")
 needs_data = pytest.mark.skipif(
     not HAVE_PROCESSED,
     reason="E2E processed data not present (data/ is gitignored); run `python -m src.data.e2e --prepare`",

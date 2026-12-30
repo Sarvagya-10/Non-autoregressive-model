@@ -373,7 +373,7 @@ def prepare(force_download: bool = False) -> dict:
     # invariant: groups never cross splits
     gk = {s: _groups(rows) for s, rows in final.items()}
     cross = {f"{a}~{b}": len(gk[a] & gk[b]) for i, a in enumerate(SPLITS) for b in SPLITS[i + 1:]}
-    if cross["train~val_select"] or cross["train~val_eval"] or cross["train~test"] or cross["val_select~val_eval"]:
+    if any(cross.values()):  # Stage-3 review m4: every pair, including val_*~test
         raise AssertionError(f"group crossing splits: {cross}")
 
     manifest = {

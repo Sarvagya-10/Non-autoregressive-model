@@ -38,12 +38,15 @@ class RefineResult:
 
 
 def _norm_rank(x: torch.Tensor, valid: torch.Tensor) -> torch.Tensor:
-    """Within-row normalised rank in [0,1] (1 = largest) over valid positions."""
-    xm = x.masked_fill(~valid, float("-inf"))
-    r = xm.argsort(dim=1, stable=True).argsort(dim=1).float()          # 0 = smallest (incl. -inf pads)
-    n_pad = (~valid).sum(1, keepdim=True).float()
-    n_val = valid.sum(1, keepdim=True).float()
-    return ((r - n_pad) / (n_val - 1).clamp(min=1)).masked_fill(~valid, 0.0)
+    """Within-row normalised AVERAGE rank in [0,1] (1 = largest) over valid positions.
+    Tied values get the same rank (Stage-3 review m1), so ties carry no positional
+    bias; tie resolution is left to ``_select``. O(T^2) per row, T <= T_max = 64."""
+    vv = valid[:, None, :] & valid[:, :, None]                   # (B, i, j) both valid
+    less = ((x[:, None, :] < x[:, :, None]) & vv).sum(-1).to(x.dtype)
+    equal = ((x[:, None, :] == x[:, :, None]) & vv).sum(-1).to(x.dtype)
+    r = less + (equal - 1) / 2
+    n_val = valid.sum(1, keepdim=True).to(x.dtype)
+    return (r / (n_val - 1).clamp(min=1)).masked_fill(~valid, 0.0)
 
 
 def _select(primary: torch.Tensor, kappa: torch.Tensor, valid: torch.Tensor,
@@ -88,8 +91,12 @@ def generate(model, src, src_pad, n_passes: int = 4, policy: str = "jsd",
     assert not model.training, "call model.eval() before generate() (dropout must be off)"
     assert n_passes >= 1 and policy in POLICIES
     b = src.shape[0]
+    if policy == "random":
+        # Stage-3 review m2: random selections must not depend on batch position
+        assert sent_ids is not None and sent_ids.shape == (b,), "policy 'random' requires sent_ids (B,)"
     sent_ids = torch.arange(b) if sent_ids is None else sent_ids
     mem, _, len_logits = model.encode(src, src_pad)
+    fdt = mem.dtype                                        # Stage-3 review m3: no hard-coded float32
     th = model.predict_length(len_logits) if lengths is None else lengths.clone()
     assert (th >= 1).all() and (th <= model.cfg.max_tgt_len).all()
     t_max = int(th.max())
@@ -98,8 +105,8 @@ def generate(model, src, src_pad, n_passes: int = 4, policy: str = "jsd",
     kv = model.cross_kv(mem)                               # once; reused by every pass
 
     y = torch.full((b, t_max), MASK, dtype=torch.long).masked_fill(canvas_pad, PAD)
-    jsd = torch.zeros(b, t_max)
-    kappa = torch.ones(b, t_max)
+    jsd = torch.zeros(b, t_max, dtype=fdt)
+    kappa = torch.ones(b, t_max, dtype=fdt)
     age = torch.zeros(b, t_max, dtype=torch.long)
     sel = valid.clone()                                   # pass 0: everything valid
     active = torch.ones(b, dtype=torch.bool)
@@ -135,8 +142,8 @@ def generate(model, src, src_pad, n_passes: int = 4, policy: str = "jsd",
             dense = torch.full((model.K, rows.numel(), t_max), -1, dtype=torch.long)
             dense[:, s_r] = logp.argmax(-1) + NUM_SPECIALS
             br_arg[:, rows] = dense
-            arg_dis = torch.zeros(b, t_max)
-            tmp = torch.zeros(rows.numel(), t_max)
+            arg_dis = torch.zeros(b, t_max, dtype=fdt)
+            tmp = torch.zeros(rows.numel(), t_max, dtype=fdt)
             tmp[s_r] = sig["argmax_disagreement"]
             arg_dis[rows] = tmp
             trace.append(dict(pass_idx=t, active_rows=rows.clone(), selected=selected,

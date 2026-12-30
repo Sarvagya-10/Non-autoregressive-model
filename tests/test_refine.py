@@ -128,7 +128,8 @@ def test_jsd_policy_selects_highest_disagreement_positions(model, cfg):
 def test_random_policy_deterministic_by_seed(model, cfg):
     model.eval()
     src, src_pad, _, _ = make_batch(cfg, [6, 6], [1, 1])
-    kw = dict(n_passes=4, policy="random", lengths=torch.tensor([16, 16]), record_trace=True)
+    kw = dict(n_passes=4, policy="random", lengths=torch.tensor([16, 16]), record_trace=True,
+              sent_ids=torch.tensor([0, 1]))
     a = generate(model, src, src_pad, seed=1, **kw)
     b = generate(model, src, src_pad, seed=1, **kw)
     c = generate(model, src, src_pad, seed=2, **kw)

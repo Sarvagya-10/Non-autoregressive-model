@@ -1,0 +1,21 @@
+# Stage 4 Experiment A: single fixed batch overfitting (approved reference CEPR-Net, unchanged)
+exp_id: S4A_single_batch_seed0
+seed: 0
+n_examples: 32          # one fixed batch of 32 distinct MRs, one reference each
+batch_size: 32
+steps: 400
+lr: 5.0e-4
+warmup_frac: 0.1        # <= 10% (D6)
+weight_decay: 0.01
+clip: 1.0
+label_smoothing: 0.1    # ARCH 7.1
+lambda_len: 0.1         # ARCH 7.1
+masking: uniform        # CMLM uniform masking (ARCH 7)
+threads: 8
+eval_every: 50
+passes: [1, 2, 4, 8]
+trajectory_passes: [4, 8]
+policies: [jsd, confidence, random]
+heldout_n: 64
+model: {}               # reference config (d=256, 3 enc, A2(i), K=2x2, dropout 0.1); vocab_size = tokenizer V_real (3845), per S3-C2
+save_checkpoint: true
