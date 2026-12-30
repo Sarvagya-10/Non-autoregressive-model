@@ -1,0 +1,61 @@
+{
+  "best_threads": 16,
+  "runs": [
+    {
+      "threads": 4,
+      "batch": 32,
+      "seq": 32,
+      "dtype": "fp32",
+      "sec_per_step": 2.891,
+      "tokens_per_sec": 708.4,
+      "params_M": 11.48
+    },
+    {
+      "threads": 8,
+      "batch": 32,
+      "seq": 32,
+      "dtype": "fp32",
+      "sec_per_step": 2.4689,
+      "tokens_per_sec": 829.5,
+      "params_M": 11.48
+    },
+    {
+      "threads": 12,
+      "batch": 32,
+      "seq": 32,
+      "dtype": "fp32",
+      "sec_per_step": 2.3675,
+      "tokens_per_sec": 865.0,
+      "params_M": 11.48
+    },
+    {
+      "threads": 16,
+      "batch": 32,
+      "seq": 32,
+      "dtype": "fp32",
+      "sec_per_step": 2.2704,
+      "tokens_per_sec": 902.0,
+      "params_M": 11.48
+    }
+  ],
+  "environment": {
+    "cpu_model": "13th Gen Intel(R) Core(TM) i7-1360P",
+    "physical_cores": 12,
+    "logical_cores": 16,
+    "ram_total_gb": 15.69,
+    "ram_available_gb": 2.4,
+    "disk_free_gb": 110.0,
+    "os": "Windows 10 (10.0.26300)",
+    "python": "3.11.9",
+    "torch": "2.11.0+cpu",
+    "numpy": "1.26.4",
+    "torch_num_threads": 12,
+    "torch_cpu_capability": "AVX2",
+    "mkldnn_available": true,
+    "mkl_available": true,
+    "openmp_available": true,
+    "cuda_available": false,
+    "omp_num_threads_env": null,
+    "cpu_bf16_native": false
+  }
+}

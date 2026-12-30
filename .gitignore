@@ -1,0 +1,23 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+.env
+*.env
+
+# data and artifacts (never committed)
+data/
+*.arrow
+*.parquet
+checkpoints/*
+!checkpoints/.gitkeep
+experiments/logs/*
+!experiments/logs/.gitkeep
+*.pt
+*.bin
+*.safetensors
+
+.ipynb_checkpoints/
+.vscode/
+.idea/

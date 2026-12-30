@@ -1,0 +1,9 @@
+[project]
+name = "nar-research"
+version = "0.0.1"
+description = "Research on multi-encoder, parallel-decoder non-autoregressive text-to-text architectures (CPU-scale)"
+requires-python = ">=3.10"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"

@@ -1,0 +1,16 @@
+# CPU-only research environment (versions as verified on the dev machine, 2026-12-30)
+# Install torch CPU wheel:  pip install torch --index-url https://download.pytorch.org/whl/cpu
+torch==2.11.0
+numpy==1.26.4
+datasets==2.19.1
+tokenizers==0.19.1
+transformers==4.40.2
+sentence-transformers==5.1.0
+rouge_score==0.1.2
+PyYAML==6.0.1
+psutil
+pytest==8.3.5
+# to install before Stage 5 evaluation (not yet installed):
+# sacrebleu
+# bert_score
+# sacremoses

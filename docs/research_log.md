@@ -1,0 +1,102 @@
+# Research Log
+
+Entries are chronological. Every number cites the file that produced it.
+
+---
+
+## 2026-12-30: Stage 0, environment and repository inspection
+
+### Environment (source: `experiments/reports/environment.json`)
+
+| Item | Value |
+|---|---|
+| CPU | 13th Gen Intel Core i7-1360P: 12 cores (4P + 8E), 16 threads, AVX2, no AVX-512/AMX |
+| RAM | 15.69 GB total, **~2.5 GB available** at inspection time (the rest is used by other processes) |
+| Disk | 110 GB free |
+| OS / Python | Windows 11 (build 26300), Python 3.11.9 |
+| PyTorch | 2.11.0+cpu, MKL + oneDNN + OpenMP available, CUDA unavailable |
+| Installed | numpy 1.26.4, datasets 2.19.1, transformers 4.40.2, tokenizers 0.19.1, sentence-transformers 5.1.0, rouge_score, pytest, PyYAML, psutil |
+| Missing | sacrebleu, bert_score, sacremoses (needed by Stage 5) |
+| Tooling | git present, GitHub CLI `gh` absent |
+
+### CPU calibration (source: `experiments/reports/cpu_benchmark.json`)
+
+Reference model: `nn.Transformer`, d=256, 4 heads, FFN 1024, 4+4 layers, V=8000, 11.48M params. Workload: batch 32 × 32 src + 32 tgt tokens, forward + backward + AdamW, fp32.
+
+| Threads | s/step | tokens/s (saved run) | tokens/s (earlier unsaved run) |
+|---|---|---|---|
+| 4 | 2.89 | 708 | 752 |
+| 8 | 2.47 | 830 | 872 |
+| 12 | 2.37 | 865 | 898 |
+| 16 | 2.27 | 902 | 910 |
+
+**Observations**
+- Scaling beyond 8 threads is weak (+9% from 8 to 16 threads), consistent with the hybrid P/E-core design.
+- Run-to-run variation is 1–6% with nothing else changed. Latency comparisons must use repeated measurements, and differences below about 6% should not be treated as real without them.
+- **bf16 autocast:** a 10-step run had not finished after more than 10 minutes. Without AVX512-BF16/AMX, bf16 is emulated and unusable here, so all training is fp32.
+- **Deviation from plan:** `experimental_methodology.md` budgeted at 1.5–3k tokens/s. Measured throughput is about 0.9k tokens/s, so its ~56 CPU-hour estimate for the primary task is about 2× optimistic (~125 h at 0.9k tokens/s). Mitigations, to be decided in the Stage 5 plan:
+  - smaller BPE vocabulary (the V×d output projection is a large share of the compute)
+  - 3 seeds only for tournament finalists, 1 seed for screening
+  - token budgets reduced per the methodology's own rule
+  - the 8 threads / 4 workers question is re-measured with the real model at Stage 3
+
+### Repository assessment
+
+- **Remote** `github.com/Sarvagya-10/Non-autoregressive-model`: public and **empty** (no commits, no branches). No existing work to preserve.
+- Cloned to `non-autoregressive-model/`. Structure follows the directive with no changes so far.
+- **No LICENSE file was added:** choosing a license is the owner's decision.
+
+### Stage-0/1 investigations (run in parallel by three agents)
+
+| Deliverable | Agent | Status |
+|---|---|---|
+| `docs/literature_review.md` | Literature researcher | Draft complete. 112 papers; arXiv IDs checked against the arXiv API |
+| `docs/mathematical_architecture.md` | Architecture researcher | Draft v0.1. Not yet independently reviewed |
+| `docs/experimental_methodology.md` | Experimental scientist | Draft. Dataset facts verified via HF API; throughput estimates superseded (see above) |
+
+**Key findings (literature):** no individual component is novel. A4+A5 are essentially Mask-Predict/CMLM. A2 is covered by DLCL, Dou 2018 and transparent attention. Coarse-to-fine generation (B) is covered by PAIR and NACF. The most open questions are:
+- a shared-canvas cooperative multi-decoder that uses branch disagreement as the re-masking signal (C)
+- learned halting for NAR text
+- whether cross-depth mixing helps NAR more than AR
+
+**Key design decisions (architecture draft):**
+- **Minimal Stage-3 model:** 3-layer encoder + A2(i) learned layer aggregation + 2 parallel decoder branches × 2 blocks + length classifier + Mask-Predict refinement; 8.74M params at V=8000. The matched single-decoder baseline has 8.74M (Δ = 0.02%).
+- **Compute budget:** branch configs are compared at equal decoder-block evaluations, A = I·K·L_b.
+- **Cost:** one NAR pass costs about the same FLOPs as full KV-cached AR decoding at S=T=32. Wall-clock advantage is therefore not expected beyond a few refinement passes, and must be measured.
+
+**Datasets (methodology draft):**
+- **Primary:** QQP duplicate pairs, used for paraphrase. Graph-component splits to prevent question leakage. License: Quora ToS, unverified.
+- **Secondary:** WikiAuto → ASSET for simplification (license sources conflict: CC BY-NC vs CC-BY-SA); CommonGen for constrained generation (MIT).
+- **Debug:** synthetic copy/reverse/sort.
+- Every condition is run both with and without AR sequence-level distillation. The AR teacher stays a separate model.
+
+### Open items requiring review
+1. Independent review of the three drafts (reviewer agent) before Stage 2 is closed.
+2. Confirm dataset licenses are acceptable for this project (research use only; no redistribution).
+3. Decide whether AR sequence-level distillation is allowed as a data step. It is standard in NAT literature, and inference stays AR-free.
+
+### Independent review (source: `docs/reviews/stage0_review.md`)
+
+**Verdicts:** architecture draft *accept with required changes*; methodology draft **rejected (v1.0)**; literature review *accept with required changes*.
+
+**What was verified:**
+- Every parameter count in the architecture doc was rebuilt in torch.nn and matched exactly. The one error: shared-weight Config 3 is −22.1% at 4 encoder layers, not the stated −24%.
+- "One NAR pass ≈ full cached AR decoding" was confirmed: 0.408 vs 0.406 GFLOPs.
+- No refinement off-by-one, no gold-target leakage into inference, no hidden AR dependency.
+- 10/10 spot-checked citations exist. Two corrections are needed: [70] has a wrong author list; [71]'s venue is INLG 2026.
+
+**Blockers (must be fixed before Stage 3 experiments are planned):**
+- **B1, infeasible budget:** at the measured ~900 tok/s, the plan is ~190 runs ≈ 310 CPU-hours. A 100-minute cap allows ~1.3k optimiser steps, so the 1k-step warmup would end at 76% of training.
+- **B2, gameable scoring:** the tournament score lets fast, poor models win (rank-based, 35% weight on speed/size, no quality floor). The source-similarity term rewards copying the input, and slot 8 is circular.
+
+**Major findings:**
+- **M3:** the QQP split iterates in key order, so test fills with lexicographically early questions.
+- **M4:** the two docs use incompatible parameter-matching rules.
+- **M5:** the AR baseline is treated unfairly: no KV-cache requirement, beam cost counted in latency, raw vs KD data.
+- **M6:** NAR checkpoint selection uses the same validation subset that the tournament scores.
+- **M7:** cross-K/V recomputation in Configs 2/4 and the beam multipliers are missing from the FLOP table.
+- **M8:** the hypotheses have no compute budget and do not test the literature's open questions.
+- **M9:** a fixed token budget combined with a wall-clock cap gives heavier models fewer tokens.
+- **M10:** the GLAT/CTC baselines and a deep-encoder/shallow-decoder AR baseline are missing.
+
+**Status:** Stage 0 is complete. The Stage 1/2 drafts are **not accepted** until methodology v1.1 and architecture v0.2 address B1, B2 and M3–M10, and the reviewer re-checks them.
