@@ -123,3 +123,42 @@ Reference model: `nn.Transformer`, d=256, 4 heads, FFN 1024, 4+4 layers, V=8000,
 
 - **Binding Stage-1 decisions** are in `docs/stage1_decisions.md` (D1–D8): one parameter-matching rule (±3%, FFN width only), the fair AR protocol (KV cache, greedy main row), the disagreement definitions and their validation, permissive-license-only data with hash-based splits, val_select/val_eval separation, fixed token budgets planned at the measured throughput, and no composite score.
 - **Stage 1 revisions in progress:** architecture v0.2, methodology v1.1, focused literature update.
+
+---
+
+## 2026-12-30: Stages 1–2 complete (design revised; reviewer gate passed with conditions)
+
+**Stage 1 deliverables**
+
+| Document | Version | Commits |
+|---|---|---|
+| `docs/stage1_decisions.md` | D1–D9 binding decisions | f5733af, e8ac8c0 |
+| `docs/literature_review.md` | 173 papers; §9 focused on the four CEPR-Net components | 03ede36 |
+| `docs/mathematical_architecture.md` | v0.2.1 | e8ac8c0, 34c31cf |
+| `docs/experimental_methodology.md` | v1.1.1 | b22c1f4, 34c31cf |
+
+Key design facts (to be verified by tests in Stages 3–4):
+- **Reference CEPR-Net:** 6,767,177 params. 3 encoder layers, d=256, h=4, encoder FFN 768, A2(i) learned depth aggregation (9 params, identity init), K=2 branches × 2 decoder blocks, mean-of-probabilities fusion, per-branch CE (w_k = 1/K, ε = 0.1, λ_len = 0.1), V=4096, S_max = T_max = 64.
+- **Analytic FLOPs at S=T=32 (GFLOPs per sentence):** AR greedy with KV cache 0.446; CEPR I=1 0.508 (1.14× AR); I=4 1.341 (3.01×); Mask-Predict I=4 1.171. *A wall-clock speed advantage over AR is not expected beyond I≈1–2; this is analytic and still has to be measured.*
+- **Dataset:** E2E NLG, CC BY-SA 4.0 (authors' README, pinned commit ab0d967). Official train/dev/test; dev hash-split by canonical MR into val_select (200 MRs) and val_eval (347 MRs).
+- **Budget:** 53.9 CPU-h for Stages 5–8 (6M tokens/run), plus about 6 h contingency.
+- **Literature novelty verdict:** components 1–3 are not novel. Component 4 is novel only as a controlled empirical comparison: no prior work uses disagreement among jointly trained peer branches to choose re-mask positions (closest: DualDiffusion, CORE, Token-Critic/RemeDi).
+
+**Stage 2 review** (`docs/reviews/stage2_review.md`, by a fresh reviewer agent)
+
+- **Verdict:** APPROVE WITH CONDITIONS. No blockers.
+- **Stage-0 findings:** 19 fixed, 4 partially fixed, 0 not fixed.
+- **Parameter counts:** all 8 models rebuilt independently and matched exactly.
+- **Independently checked:** the E2E license; split integrity (no MR overlap, references grouped); no test leakage; AR fairness.
+- **Reviewer's own measurement:** FLOP-based throughput scaling is about 9% optimistic (×1.27 measured vs ×1.40 predicted). Run-to-run noise is up to 20%.
+
+Conditions (tracked; implementation may begin):
+
+| # | Condition | Due |
+|---|---|---|
+| C1 | Replace the single-reference positional token-error label with a multi-reference alignment (TER-style) label. Add a label-free collapse criterion. Pilot it. (MJ1: two human references of the same MR disagree at 91% of word positions.) | Docs before R02; pilot in Stage 4 |
+| C2 | Policy-neutral checkpoint selection for CEPR, or repeat tests #7–8 on a checkpoint selected under (b) | Before Stage 5 |
+| C3 | One set of decision rules (methodology only), with the decoder stated for each and one primary contrast per claim (or a larger Holm family) | Before Stage 5 |
+| C4 | Sustained throughput measured on the real pipeline (≥10 min × 3), then re-cost the plan | Stage 4 |
+| C5 | H_div displaces R17 if collapse fires; move R18 up or make test #2 conditional | Before Stage 5 |
+| C6 | Unit tests and fixes for: label smoothing with −inf logits (infinite loss, confirmed by the reviewer); canvas padding mask; numerically stable JSD | Stage 3 |
