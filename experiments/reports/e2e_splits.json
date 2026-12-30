@@ -1,0 +1,195 @@
+{
+  "dataset": "E2E NLG v1.0.0 (Novikova et al. 2017), CC BY-SA 4.0",
+  "source_commit": "ab0d967dd5729ce455ef14ba9ffafc456a335264",
+  "raw_sha256": {
+    "trainset.csv": "f27d48df45815288ab15619d47a79028c300fbb7f42e373668aba0b98c1d57c6",
+    "devset.csv": "fc26b78cdb849c80545f513b223d1e051138b43882eeb79e3eb153e689c864f9",
+    "testset_w_refs.csv": "edc8db685e39bb9824d5bd70c18b1c9b0412d14b527aa960e2d1c8251ee15ccd"
+  },
+  "salt": "cepr-e2e-v1.1-20261230",
+  "preprocess": {
+    "train": {
+      "raw_rows": 42061,
+      "dropped_empty": 0,
+      "dropped_duplicate": 1201
+    },
+    "dev": {
+      "raw_rows": 4672,
+      "dropped_empty": 0,
+      "dropped_duplicate": 151
+    },
+    "test": {
+      "raw_rows": 4693,
+      "dropped_empty": 0,
+      "dropped_duplicate": 116
+    }
+  },
+  "counts": {
+    "train": {
+      "rows": 40552,
+      "mrs": 4826
+    },
+    "val_select": {
+      "rows": 1557,
+      "mrs": 200
+    },
+    "val_eval": {
+      "rows": 2964,
+      "mrs": 347
+    },
+    "test": {
+      "rows": 4577,
+      "mrs": 630
+    }
+  },
+  "group_overlap_final": {
+    "train~val_select": 0,
+    "train~val_eval": 0,
+    "train~test": 0,
+    "val_select~val_eval": 0,
+    "val_select~test": 0,
+    "val_eval~test": 0
+  },
+  "leakage_removed": {
+    "exact_mr_rows": 0,
+    "exact_mr_groups": 0,
+    "near_dup_rows": 306
+  },
+  "length": {
+    "S_max": 64,
+    "T_max": 64,
+    "train_drops": {
+      "src_gt_max": 0,
+      "tgt_gt_max": 2,
+      "both_gt_max": 0,
+      "tgt_empty": 0,
+      "dropped_total": 2
+    },
+    "train_src_len": {
+      "n": 40552,
+      "mean": 26.229,
+      "p50": 26.0,
+      "p95": 37.0,
+      "p99": 40.0,
+      "max": 43,
+      "min": 12
+    },
+    "train_tgt_len": {
+      "n": 40552,
+      "mean": 22.365,
+      "p50": 22.0,
+      "p95": 36.0,
+      "p99": 42.0,
+      "max": 64,
+      "min": 1
+    },
+    "train_tgt_len_before_filter": {
+      "n": 40554,
+      "mean": 22.367,
+      "p50": 22.0,
+      "p95": 36.0,
+      "p99": 42.0,
+      "max": 75,
+      "min": 1
+    },
+    "val_select_src_len": {
+      "n": 1557,
+      "mean": 29.757,
+      "p50": 31.0,
+      "p95": 39.0,
+      "p99": 40.0,
+      "max": 40,
+      "min": 12
+    },
+    "val_select_ref_len": {
+      "n": 1557,
+      "mean": 25.675,
+      "p50": 26.0,
+      "p95": 38.0,
+      "p99": 45.440000000000055,
+      "max": 81,
+      "min": 7
+    },
+    "val_select_ref_gt_64": {
+      "count": 1,
+      "fraction": 0.000642
+    },
+    "val_select_src_gt_64": 0,
+    "val_eval_src_len": {
+      "n": 2964,
+      "mean": 28.349,
+      "p50": 29.0,
+      "p95": 39.0,
+      "p99": 40.0,
+      "max": 40,
+      "min": 12
+    },
+    "val_eval_ref_len": {
+      "n": 2964,
+      "mean": 24.494,
+      "p50": 24.0,
+      "p95": 38.0,
+      "p99": 44.0,
+      "max": 66,
+      "min": 6
+    },
+    "val_eval_ref_gt_64": {
+      "count": 3,
+      "fraction": 0.001012
+    },
+    "val_eval_src_gt_64": 0,
+    "test_src_len": {
+      "n": 4577,
+      "mean": 32.782,
+      "p50": 34.0,
+      "p95": 40.0,
+      "p99": 42.0,
+      "max": 43,
+      "min": 12
+    },
+    "test_ref_len": {
+      "n": 4577,
+      "mean": 27.194,
+      "p50": 26.0,
+      "p95": 41.0,
+      "p99": 46.0,
+      "max": 81,
+      "min": 5
+    },
+    "test_ref_gt_64": {
+      "count": 4,
+      "fraction": 0.000874
+    },
+    "test_src_gt_64": 0,
+    "all_eval_ref_gt_64": {
+      "count": 8,
+      "fraction": 0.000879
+    }
+  },
+  "tokenizer": {
+    "type": "byte-level BPE",
+    "library": "tokenizers 0.19.1",
+    "vocab_size_target": 4096,
+    "V_real": 3845,
+    "min_frequency": 2,
+    "add_prefix_space": true,
+    "specials": {
+      "[PAD]": 0,
+      "[UNK]": 1,
+      "[BOS]": 2,
+      "[EOS]": 3,
+      "[MASK]": 4,
+      "[SEP]": 5
+    },
+    "training_corpus": "post-leakage-filter train (before length filter): each distinct MR once (at its first row) followed by refs, in hash order",
+    "path": "data/processed/e2e/tokenizer.json"
+  },
+  "processed_sha256": {
+    "train.jsonl": "491765263867f9acbf07c9f1fa34c6b5ee5b2f49f28736cfbee345ba06677a4c",
+    "val_select.jsonl": "85d81a6c61f5dbf5745e95ae7deec6ed8a933fd8444ded553a14a6dec204526a",
+    "val_eval.jsonl": "bce8c4c9558677ceb0526b16723e07122447a9236d04eef9d6cf5f8cb51126a3",
+    "test.jsonl": "ea59924aea0929dc01b4544956450938a96dcc2ef601494dd7427024652ba858",
+    "tokenizer.json": "1e54087322af61ea6145e2699476842ff00cf9658e8d4a349b328250e6934528"
+  },
+  "prepare_seconds": 25.0
+}

@@ -1,0 +1,40 @@
+[S4B_tiny128_seed0_repro2] step 100: loss 5.271 tok 5.170 len 1.009 | I1 EM 0.000 I4 EM 0.000 BLEU4 0.3 | JSD 0.0061 dis 0.187 | 685 tok/s rss 608.2 MB
+{
+ "exp_id": "S4B_tiny128_seed0_repro2",
+ "peak_rss_mb": 1399.8,
+ "train_seconds": 266.0,
+ "final_collapse": {
+  "n_positions": 3001,
+  "jsd_mean": 0.006114291027188301,
+  "jsd_median": 0.004141306970268488,
+  "jsd_max": 0.028154022991657257,
+  "argmax_disagreement": 0.18693768978118896,
+  "kappa_mean": 0.8862650394439697,
+  "fused_acc": 0.11196267604827881,
+  "branch_acc": [
+   0.10763078927993774,
+   0.11662779003381729
+  ],
+  "oracle_acc": 0.1216261237859726,
+  "branch_nll": [
+   4.473053932189941,
+   4.455824375152588
+  ],
+  "argmax_disagreement_on_errors": 0.20000000298023224,
+  "jsd_mean_on_errors": 0.006135817617177963,
+  "jsd_mean_on_correct": 0.00594354746863246,
+  "cka_branch01": 0.9373799928412121,
+  "both_wrong_rate": 0.8783738613128662,
+  "both_wrong_same_token": 0.8088012337684631
+ },
+ "best_generation": {
+  "I": 1,
+  "policy": "jsd",
+  "exact_match": 0.0,
+  "token_exact_match": 0.0,
+  "bleu": 0.2572333441555073,
+  "length_acc": 0.8984375,
+  "length_mae": 0.640625,
+  "mean_passes": 1.0
+ }
+}

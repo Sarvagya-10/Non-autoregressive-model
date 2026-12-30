@@ -1,0 +1,7 @@
+Stage-3 review MJ3 re-check (orchestrator, using the reviewer's mutate.sh harness on copies of src/ and tests/)
+Each mutant: sed applied (no "SED DID NOT APPLY"), suite run with -x --deselect tests/test_data.py.
+M15_fused_loss            (fused mixture loss instead of per-branch CE)      -> KILLED (suite fails)
+M16_lambda_len_1          (cepr_loss default lambda_len 0.1 -> 1.0)          -> KILLED
+M17_eps_0                 (cepr_loss default eps 0.1 -> 0.0)                 -> KILLED
+M27_random_ignores_sid    (random policy seed ignores sentence id)          -> KILLED
+M28_jsd_reads_aleatoric   (jsd policy stores/ranks aleatoric entropy)       -> KILLED
