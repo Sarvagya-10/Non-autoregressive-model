@@ -82,3 +82,24 @@ Main comparisons use **raw data**. AR sequence-level distillation is an optional
 - **No composite score.** Each dimension is reported separately: quality, semantic preservation, grammatical quality, exact task metric, latency (batch 1 and batch 32), iterations, params and peak RSS.
 - **Pareto fronts** are drawn over (quality, latency) and (quality, params).
 - **Input copying:** any source-similarity metric is reported alongside a copy-rate diagnostic and never rewarded on its own.
+
+## D9. Cross-document reconciliation (after architecture v0.2 and methodology v1.1)
+
+1. **Ablation labels:** the directive's labels are authoritative in both documents.
+
+   | Label | Comparison |
+   |---|---|
+   | A / B | encoder without vs with cross-encoder communication (A2(i), parameter-matched) |
+   | C | single decoder (K=1×4 blocks) vs multiple parallel decoders (K=2×2) |
+   | D / E | parallel decoding without refinement (I=1) vs with disagreement-guided refinement (I ∈ {2,4,8}). The policy comparison (random / confidence / JSD / rank-combined / learned error head, plus the cheap controls) is a sub-study of E, run at matched forward passes. |
+   | F | fixed refinement schedule vs adaptive refinement (threshold stopping) |
+   | G | fixed stopping (fixed I) vs learned stop head |
+   | H | branch counts K ∈ {1,2,3,4}, with 4 total decoder blocks where possible (K=3 uses 3×1 with FFN matching, per architecture v0.2) |
+   | H_dis | disagreement-vs-error validation study (AUROC/AUPRC/rejection curves) |
+   | H_div | diversity mechanisms; run only if branch collapse is observed |
+
+2. **Reference model:** architecture v0.2's recommended CEPR-Net minimal, **6,767,177 params**: 3 encoder layers, d=256, h=4, encoder d_ff=768, K=2×2 decoder blocks, V=4096, A2(i). All matched counts come from architecture v0.2's table, and the methodology budget is costed against these models.
+3. **Lengths:** S_max = T_max = 64 BPE tokens. Training pairs whose target exceeds T_max are dropped from training only (count logged). Evaluation references are never dropped; the fraction of eval references longer than T_max is reported.
+4. **Authority:** the architecture document is authoritative on model definitions, losses (including per-branch loss terms), refinement policies and the stop-head variants. The methodology document references these definitions and does not redefine them.
+5. **Error head and stop head:** fit on self-generated canvases from the **training split**, with thresholds and hyperparameters tuned on **val_select**. Comparisons use val_eval. This is consistent with D5.
+6. **GLAT/CTC (M10):** not among the four directive baselines; stays a reserve row. The deep-encoder/shallow-decoder AR (6+1) stays as a 1-seed supplementary row.
