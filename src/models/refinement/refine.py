@@ -27,6 +27,7 @@ from src.models.config import MASK, NUM_SPECIALS, PAD
 from src.models.refinement.signals import branch_signals
 
 POLICIES = ("confidence", "jsd", "random", "combined")
+POS_CHUNK = 512   # selected positions per head/signal chunk (memory only; see _pass_outputs)
 
 
 @dataclass
@@ -79,10 +80,41 @@ def _policy_score(policy, jsd, kappa, valid, t, seed, sent_ids):
     raise ValueError(f"unknown policy {policy!r}; expected one of {POLICIES}")
 
 
+def _pass_outputs(model, hidden: list[torch.Tensor], select: torch.Tensor,
+                  chunk: int = POS_CHUNK) -> dict[str, torch.Tensor]:
+    """Head + D4 signals for the selected positions, processed ``chunk`` positions
+    at a time. Every signal is a per-position function of the K branch
+    distributions, so chunking changes only peak memory: the (K, N, V°) log-probs
+    and their (K, N, V°) intermediates are never materialised for all N at once
+    (Stage-4: an unchunked N~3000 pass took RSS from ~0.4 to ~1.7 GB). Only the
+    small per-position outputs used by generate() are kept.
+    Returns yhat (N,), jsd (N,), kappa (N,), argmax_disagreement (N,),
+    branch_argmax (K, N) -- all over restricted-vocabulary indices."""
+    assert chunk >= 1
+    hs = [h[select] for h in hidden]                       # K x (N, d)
+    n = hs[0].shape[0]
+    assert n > 0, "an active row must select at least one position"
+    keys = ("yhat", "jsd", "kappa", "argmax_disagreement")
+    out: dict[str, list] = {k: [] for k in keys + ("branch_argmax",)}
+    for i in range(0, n, chunk):
+        part = [h[i:i + chunk] for h in hs]
+        all_sel = torch.ones(part[0].shape[0], dtype=torch.bool)
+        logp = model.branch_logprobs(part, all_sel)        # (K, c, V°)
+        sig = branch_signals(logp)
+        for k in keys:
+            out[k].append(sig[k])
+        out["branch_argmax"].append(logp.argmax(-1))
+        del logp, sig
+    res = {k: torch.cat(out[k], 0) for k in keys}
+    res["branch_argmax"] = torch.cat(out["branch_argmax"], 1)
+    return res
+
+
 @torch.no_grad()
 def generate(model, src, src_pad, n_passes: int = 4, policy: str = "jsd",
              lengths: torch.Tensor | None = None, seed: int = 0,
-             sent_ids: torch.Tensor | None = None, record_trace: bool = False) -> RefineResult:
+             sent_ids: torch.Tensor | None = None, record_trace: bool = False,
+             pos_chunk: int = POS_CHUNK) -> RefineResult:
     """Non-autoregressive generation with I = ``n_passes`` passes.
 
     lengths: optional (B,) canvas lengths (oracle-length canvases, ARCH section 5.3;
@@ -122,8 +154,7 @@ def generate(model, src, src_pad, n_passes: int = 4, policy: str = "jsd",
         y_in = y_old.masked_fill(s_r, MASK)
         kv_r = [[(k[rows], v[rows]) for (k, v) in br] for br in kv]
         hidden = model.branch_hidden(y_in, canvas_pad[rows], mem[rows], src_pad[rows], kv=kv_r)
-        logp = model.branch_logprobs(hidden, s_r)          # (K, N, V°), N = s_r.sum()
-        sig = branch_signals(logp)
+        sig = _pass_outputs(model, hidden, s_r, pos_chunk)  # per position, N = s_r.sum()
 
         y_new, j_new, k_new, a_new = y_old.clone(), jsd[rows].clone(), kappa[rows].clone(), age[rows] + 1
         y_new[s_r] = sig["yhat"] + NUM_SPECIALS
@@ -140,7 +171,7 @@ def generate(model, src, src_pad, n_passes: int = 4, policy: str = "jsd",
             selected[rows] = s_r
             br_arg = torch.full((model.K, b, t_max), -1, dtype=torch.long)
             dense = torch.full((model.K, rows.numel(), t_max), -1, dtype=torch.long)
-            dense[:, s_r] = logp.argmax(-1) + NUM_SPECIALS
+            dense[:, s_r] = sig["branch_argmax"] + NUM_SPECIALS
             br_arg[:, rows] = dense
             arg_dis = torch.zeros(b, t_max, dtype=fdt)
             tmp = torch.zeros(rows.numel(), t_max, dtype=fdt)

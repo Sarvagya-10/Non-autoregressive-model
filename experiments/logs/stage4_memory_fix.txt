@@ -1,0 +1,24 @@
+Stage 4 memory investigation and fix (DV5)
+==========================================
+Symptom: S4B_tiny128_seed0 peak RSS 2,013 MB (S4A: 959 MB).
+
+Profiling (checkpoint S4B_tiny128_seed0.pt, 128 train examples, 8 threads):
+  after data+model load        374 MB
+  branch_collapse_stats         640 MB
+  generation_quality I=4 jsd   1675 MB   <-- source
+  3 x refinement_trajectory    1589 MB
+Per-pass trace inside generate (unchunked): branch_logprobs N=3001 -> (K,N,V°) 88 MB tensor;
+branch_signals allocated ~350 MB of (K,N,V°) temporaries per pass; RSS grew pass to pass
+549 -> 1090 -> 1485 -> 1706 MB (allocator growth; tensors are freed).
+
+Fix: src/models/refinement/refine.py::_pass_outputs computes head + signals in chunks of
+POS_CHUNK=512 selected positions and keeps only per-position outputs (yhat, jsd, kappa,
+argmax_disagreement, branch_argmax). All signals are per-position functions, so semantics
+are unchanged. Test: tests/test_refine.py::test_position_chunking_changes_memory_only
+(chunk 1/3/7 vs unchunked, all 4 policies).
+
+Real-checkpoint equivalence (scratch script chunk_check.py; 4 policies x I in {1,2,4,8},
+predicted-length and oracle-length+trace = 32 configs, 128 examples):
+  chunk=512      base_rss=373MB peak_rss=700MB
+  chunk=1000000  base_rss=371MB peak_rss=1785MB
+  configs 32 token/argmax mismatches 0 max |jsd diff| 2.7939677238464355e-07

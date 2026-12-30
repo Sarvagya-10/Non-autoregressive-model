@@ -165,3 +165,26 @@ def test_generate_requires_eval_mode(model, cfg):
     model.train()
     with pytest.raises(AssertionError):
         generate(model, src, src_pad)
+
+
+@torch.no_grad()
+def test_position_chunking_changes_memory_only(model, cfg):
+    """Stage-4 memory fix: generate() computes head + signals in chunks of selected
+    positions. Every signal is per position, so any chunk size must give the same
+    tokens, selections and per-branch argmaxes, and the same scores to rounding."""
+    model.eval()
+    src, src_pad, _, _ = make_batch(cfg, [5, 9, 7, 4], [1, 1, 1, 1], seed=3)
+    lengths = torch.tensor([12, 16, 9, 3])
+    for policy in ("jsd", "confidence", "random", "combined"):
+        ref = generate(model, src, src_pad, n_passes=4, policy=policy, lengths=lengths,
+                       sent_ids=torch.arange(4), record_trace=True, pos_chunk=10**6)
+        for chunk in (1, 3, 7):
+            r = generate(model, src, src_pad, n_passes=4, policy=policy, lengths=lengths,
+                         sent_ids=torch.arange(4), record_trace=True, pos_chunk=chunk)
+            assert torch.equal(r.tokens, ref.tokens) and torch.equal(r.passes, ref.passes)
+            for a, b in zip(r.trace, ref.trace):
+                assert torch.equal(a["selected"], b["selected"])
+                assert torch.equal(a["branch_argmax"], b["branch_argmax"])
+                assert torch.allclose(a["jsd"], b["jsd"], rtol=1e-5, atol=1e-9)
+                assert torch.allclose(a["kappa"], b["kappa"], rtol=1e-5, atol=1e-9)
+                assert torch.equal(a["argmax_disagreement"], b["argmax_disagreement"])

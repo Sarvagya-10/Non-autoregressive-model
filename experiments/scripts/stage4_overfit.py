@@ -2,7 +2,8 @@
 
     python -m experiments.scripts.stage4_overfit --config configs/branch_a/stage4_A_single_batch.yaml
 
-Trains the APPROVED reference CEPR-Net (ARCH v0.2.1, 6,767,177 params, V=4096)
+Trains the APPROVED reference CEPR-Net (ARCH v0.2.1; 6,767,177 params at V=4096,
+6,702,670 at the realised E2E vocabulary V=3845 -- deviation DV1)
 with the canonical loss (section 7.1) on a tiny E2E subset with ONE reference per
 MR (so exact match and position-wise errors are well defined). It logs per step:
 loss, per-branch losses, gradient norms (total, encoder, per branch), A2 mix
