@@ -143,6 +143,9 @@ def main():
                 for pol, ip in (("jsd", 1), ("jsd", 4)):
                     q = generation_quality(model, tok, full_batch, refs, ip, pol)
                     row[f"gen_I{ip}_{pol}"] = {k: v for k, v in q.items() if k != "hyps"}
+                # Experiment C during training: refinement is only measurable while errors exist
+                for pol in cfg.get("train_trajectory_policies", []):
+                    row[f"traj_{pol}_I4"] = refinement_trajectory(model, full_batch, 4, pol)
                 row["rss_mb"] = round(rss.proc.memory_info().rss / 2**20, 1)
                 print(f"[{exp_id}] step {step + 1}: loss {row['loss']:.3f} tok {row['token_loss']:.3f} "
                       f"len {row['length_loss']:.3f} | I1 EM {row['gen_I1_jsd']['exact_match']:.3f} "

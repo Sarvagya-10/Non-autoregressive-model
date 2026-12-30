@@ -162,3 +162,48 @@ Conditions (tracked; implementation may begin):
 | C4 | Sustained throughput measured on the real pipeline (≥10 min × 3), then re-cost the plan | Stage 4 |
 | C5 | H_div displaces R17 if collapse fires; move R18 up or make test #2 conditional | Before Stage 5 |
 | C6 | Unit tests and fixes for: label smoothing with −inf logits (infinite loss, confirmed by the reviewer); canvas padding mask; numerically stable JSD | Stage 3 |
+
+---
+
+## 2026-12-30: Stage 3, minimal CEPR-Net implementation (branch `feature/stage3-cepr-core`)
+
+**Implemented** (commits c48318a, 93a6ac7):
+
+| Component | Files |
+|---|---|
+| Serial pre-LN encoder + A2(i) learned depth aggregation (identity init, 9 params) | `src/models/encoders/serial.py` |
+| Attention (key-padding convention True = pad; cacheable cross K/V) | `src/models/attention/mha.py` |
+| K independent parallel decoder branches (bidirectional, own final LN) | `src/models/decoders/branch.py` |
+| Full model: tied restricted head over V° = ids [6, V); length head; canvas conventions | `src/models/architectures/cepr.py` |
+| D4 signals (relative-form JSD, κ, entropies, argmax disagreement) | `src/models/refinement/signals.py` |
+| Mask-Predict-schedule refinement (fixed I; jsd / confidence / random / combined policies; per-pass traces) | `src/models/refinement/refine.py` |
+| Canonical loss (per-branch smoothed CE over V°, w_k = 1/K, ε = 0.1, λ_len = 0.1); CMLM masking | `src/training/` |
+| E2E pipeline (pinned commit, SHA-256 checked), hash splits, MinHash leakage filter, byte-level BPE, synthetic tasks | `src/data/` (implementation agent) |
+
+**Canvas conventions** (tested):
+- NAR targets are EOS-free; canvas length T (training) or T̂ ∈ [1, 64] (inference).
+- Positions ≥ length are PAD and masked as attention keys. They are never selected, scored or put into the loss.
+- No special token can be emitted, because the head only covers V°. An empty output is impossible.
+
+**Tests:** 104 passed, 0 failed, 0 skipped with `REQUIRE_DATA=1`. Logs: `experiments/logs/stage3_pytest.txt` and `experiments/logs/stage3_mutation_check.txt`.
+
+**Bugs A/B/C:**
+- **A:** fixed by construction (logits sliced to V°, never −inf masked).
+- **B:** fixed. Padding invariance is exact (reviewer: 0.0), and batch composition changes outputs by 8e-15.
+- **C:** fixed. Finite values and gradients everywhere; JSD is exactly 0 for identical branches after review fix MJ1. See `experiments/reports/numerics_stage3.json`.
+
+**Stage-3 independent review** (`docs/reviews/stage3_review.md`): APPROVE WITH CONDITIONS, no blockers.
+- **Independently verified by the reviewer:** parameter counts; finite-difference gradient checks (worst relative error 4.2e-4, at the noise floor); `generate` equal to an uncached one-sentence reimplementation (0 mismatches in 600 cases); splits and tokenizer reproduced exactly from the raw CSVs.
+- **MJ1 (JSD not exactly 0):** fixed with the relative (log1p/expm1) form, giving 100% exact zeros for K=2,3,4.
+- **MJ2 (vocabulary not tied to the tokenizer):** fixed (see the deviation below).
+- **MJ3 (five mutants surviving the suite):** fixed with new spec-pinning tests. All five mutants (M15, M16, M17, M27, M28) are now killed.
+- **Minors m1–m6 and m10:** fixed.
+
+### Deviations (logged, not silent)
+
+| # | Deviation | Reason | Status |
+|---|---|---|---|
+| DV1 | **E2E models use V = V_real = 3845, not 4096.** The reference count becomes **6,702,670** (was 6,767,177). Every tied-head model shifts by exactly −64,507 (= 251 × 257), so the D2 matching is unchanged. | The trained byte-level BPE stops at 3845 entries on this small-domain corpus. METH §3 requires recomputing the reference with V_real. Stage-3 review MJ2 required tying V to the tokenizer before any E2E run (phantom ids took label-smoothing mass and decoded silently to ''). | Counts pinned in `tests/test_spec_pinning.py`. To be confirmed by the Stage-4 reviewer. |
+| DV2 | MinHash removal: any LSH candidate with exact Jaccard ≥ 0.9 is removed (306 train rows), not only those whose estimate is also ≥ 0.9 (170) | A conservative superset, consistent with "no tolerance" | Accepted by the Stage-3 reviewer |
+| DV3 | The tokenizer corpus contains each distinct MR once (not once per reference) | Prevents about 8× MR repetition from dominating the merges. The reviewer reproduced the vocabulary exactly from train only. | Accepted by the Stage-3 reviewer |
+| DV4 | The JSD implementation uses the relative log1p/expm1 form instead of H(p̄) − mean H(p_k) | Mathematically identical; needed for exact zeros and small-value precision | Required by Stage-3 review MJ1 |

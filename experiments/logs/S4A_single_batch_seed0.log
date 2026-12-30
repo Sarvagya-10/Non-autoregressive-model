@@ -1,0 +1,47 @@
+[S4A_single_batch_seed0] step 50: loss 5.073 tok 5.052 len 0.213 | I1 EM 0.000 I4 EM 0.000 BLEU4 0.3 | JSD 0.0025 dis 0.119 | 1283 tok/s rss 705.1 MB
+[S4A_single_batch_seed0] step 100: loss 3.804 tok 3.800 len 0.042 | I1 EM 0.000 I4 EM 0.000 BLEU4 3.3 | JSD 0.0148 dis 0.298 | 1290 tok/s rss 745.4 MB
+[S4A_single_batch_seed0] step 150: loss 2.267 tok 2.265 len 0.026 | I1 EM 0.219 I4 EM 0.188 BLEU4 68.5 | JSD 0.0310 dis 0.145 | 1486 tok/s rss 611.5 MB
+[S4A_single_batch_seed0] step 200: loss 1.343 tok 1.342 len 0.013 | I1 EM 1.000 I4 EM 1.000 BLEU4 100.0 | JSD 0.0115 dis 0.001 | 1530 tok/s rss 624.4 MB
+[S4A_single_batch_seed0] step 250: loss 1.206 tok 1.205 len 0.006 | I1 EM 1.000 I4 EM 1.000 BLEU4 100.0 | JSD 0.0033 dis 0.000 | 1631 tok/s rss 571.6 MB
+[S4A_single_batch_seed0] step 300: loss 1.183 tok 1.183 len 0.003 | I1 EM 1.000 I4 EM 1.000 BLEU4 100.0 | JSD 0.0022 dis 0.000 | 1608 tok/s rss 544.4 MB
+[S4A_single_batch_seed0] step 350: loss 1.182 tok 1.182 len 0.002 | I1 EM 1.000 I4 EM 1.000 BLEU4 100.0 | JSD 0.0026 dis 0.000 | 1485 tok/s rss 698.5 MB
+[S4A_single_batch_seed0] step 400: loss 1.180 tok 1.180 len 0.001 | I1 EM 1.000 I4 EM 1.000 BLEU4 100.0 | JSD 0.0026 dis 0.000 | 1271 tok/s rss 658.6 MB
+{
+ "exp_id": "S4A_single_batch_seed0",
+ "peak_rss_mb": 958.8,
+ "train_seconds": 461.1,
+ "final_collapse": {
+  "n_positions": 725,
+  "jsd_mean": 0.0025612337049096823,
+  "jsd_median": 0.0016783929895609617,
+  "jsd_max": 0.02452312968671322,
+  "argmax_disagreement": 0.0,
+  "kappa_mean": 0.05227472633123398,
+  "fused_acc": 1.0,
+  "branch_acc": [
+   1.0,
+   1.0
+  ],
+  "oracle_acc": 1.0,
+  "branch_nll": [
+   0.0549735501408577,
+   0.052893057465553284
+  ],
+  "argmax_disagreement_on_errors": null,
+  "jsd_mean_on_errors": null,
+  "jsd_mean_on_correct": 0.0025612337049096823,
+  "cka_branch01": 0.8063612289871174,
+  "both_wrong_rate": 0.0,
+  "both_wrong_same_token": null
+ },
+ "best_generation": {
+  "I": 1,
+  "policy": "jsd",
+  "exact_match": 1.0,
+  "token_exact_match": 1.0,
+  "bleu": 100.00000000000004,
+  "length_acc": 1.0,
+  "length_mae": 0.0,
+  "mean_passes": 1.0
+ }
+}

@@ -19,3 +19,4 @@ policies: [jsd, confidence, random]
 heldout_n: 64
 model: {}               # reference config (d=256, 3 enc, A2(i), K=2x2, dropout 0.1); vocab_size = tokenizer V_real (3845), per S3-C2
 save_checkpoint: true
+train_trajectory_policies: [jsd, confidence, random]   # per-eval refinement trajectories (Experiment C)
