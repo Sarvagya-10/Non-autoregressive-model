@@ -273,7 +273,7 @@ This is the full table: every evaluation and every policy (Stage-4 review MJ2; t
 | 400 | 0.734 | 0.742 (+0.8) / 184 / 161 | 0.750 (+1.6) / 256 / 209 | 0.747 (+1.3) / 174 / 136 | confidence |
 | 500 | 0.977 | 0.974 (−0.2) / 31 / 38 | 0.980 (+0.3) / 44 / 35 | 0.982 (+0.5) / 39 / 24 | random |
 | 600 | 0.998 | 0.999 (+0.1) / 5 / 3 | 0.999 (+0.1) / 5 / 3 | 0.999 (+0.1) / 4 / 2 | tie |
-| 700 | 1.000 | 1.000 (+0.0) / 1 / 0 | 1.000 (+0.0) / 2 / 1 | 1.000 (+0.0) / 1 / 1 | tie |
+| 700 | 0.9997 | 1.000 (+0.03) / 1 / 0 | 1.000 (+0.03) / 2 / 1 | 0.9997 (+0.0) / 1 / 1 | jsd = confidence (1 token) |
 | 800–1200 | 1.000 | 1.000 / 0 / 0 | 1.000 / 0 / 0 | 1.000 / 0 / 0 | tie |
 
 (`metrics.jsonl` indexes steps from 0, so "100" is logged as step 99.)
@@ -304,6 +304,7 @@ This is the full table: every evaluation and every policy (Stage-4 review MJ2; t
   - The positional label marks **91.7%** of tokens as errors, which reproduces Stage-2 MJ1.
   - The alignment label (`src/evaluation/error_labels.py`: Levenshtein, no shifts; reference and alignment chosen by fewest edits, then most matches, then lowest index) marks **45.9%**. Mean TER (no shifts) is 0.63.
   - The first run (commit 99f9910) gave 46.7%. It broke ties between equally close references by index only (review m5). Rerun at 2dae793.
+  - The rerun records `dirty: True` because the shell redirect truncated the tracked `experiments/logs/C1_label_pilot.log` before Python started. The code was the committed 2dae793, and the reviewer reproduced every number at 9a9148a with independent code.
 - **Finding:** the alignment label halves the spurious error rate. It still labels about half of a fluent human reference as wrong, because E2E references differ in structure, not just wording. **It is not yet a clean error label.**
 - Options for the reviewer and decision-maker:
   - add TER block shifts;

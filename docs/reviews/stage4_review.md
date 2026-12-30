@@ -268,3 +268,33 @@
 | MJ3 | C1: a validated error label plus the ARCH/METH amendment | Before Stage 5 / R02 |
 | MJ4 | C4: sustained throughput ≥ 10 min × 3 per model type, re-costing, cut line | Before any Stage-5 run |
 | m1–m10 | Log wording (m1–m3, m9, m10), pilot labelling (m4), tie-break decision (m5), trace tests (m6), chunked collapse stats (m7), missing §4.5/§6.4 diagnostics (m8) | m1–m6, m9, m10 with MJ1/MJ2; m7, m8 before Stage 5 |
+
+## 6. Re-verification at `9a9148a` (fixes in `2dae793` and `9a9148a`)
+
+**Verdict: APPROVED for merge into `develop`.** MJ3, MJ4, m7 and m8 are carried forward as Stage-5 preconditions. MJ1 and MJ2 are **closed**.
+
+**What I re-checked.** I used the same constraints as before: one Python process at a time, no git state changes, no test split. The only repository change is this appended section. The scripts are in the same scratch folder: `mutate3.py` (my original mutants applied to a fresh copy of HEAD) and `r_c1b.py`.
+
+| Item | Claim | Independent check | Status |
+|---|---|---|---|
+| MJ1 / m6 | `test_generate_emits_fused_argmax_and_fused_kappa` (K = 1, 2, 3) kills M3–M6 | I read the test (`tests/test_spec_pinning.py:189-245`). Against a float64 recomputation done outside `generate()` (p̄ = mean of softmaxes, κ = 1 − max p̄), it pins: pass-0 tokens, κ, `branch_argmax` (−1 at padding), `argmax_disagreement`, the confidence-policy selection at pass 1, the pass-1 re-predictions and κ, and the preservation of unselected tokens. I applied **my original** mutants to a fresh scratch copy of HEAD and ran the 7 model test files. Results: M3, M4, M5 and M6 are all **KILLED** by `test_generate_emits_fused_argmax_and_fused_kappa[2]`. The DV5 chunk mutants M1, M2 and M7 are still killed by `test_position_chunking_changes_memory_only`. The scratch file was restored and is identical to HEAD. | **Closed** |
+| MJ2 | Full Experiment C table and "no evidence either way" | I compared every cell (12 evaluations × 3 policies: final accuracy, Δ, repaired, damaged) with my earlier extraction from `experiments/results/S4B_tiny128_seed0/metrics.jsonl` (`r_logtab.py`). All match after rounding. The summary statements also hold: confidence ≥ jsd at 4/5, jsd > random at 3/5, differences ≤ 1 pt, net change ≤ 1.6 pt. Nit: at step 700 the table calls the three policies a "tie", but random ends 1 token lower (0.9997). | **Closed** |
+| m5 | Reference chosen by (edits, −matches, index) | Code: `error_labels.py:61-68`. A brute-force check on 2,000 random multi-reference cases gave 0 mismatches in best reference, edits and match count. The single-alignment brute-force check (3,000 cases, now also checking the returned match count) gave 0 mismatches. Part (a) recomputed is 0.459201, which equals both the logged 45.9% and the alternative I computed in the first review. New test `test_equal_distance_references_tie_break_to_more_matches` passes. | Closed |
+| m4 | Score age and a `final_fresh` row | I recomputed part (b) at HEAD. Alignment rate: pass 0 0.6413, final 0.6402. Fraction stale: 0.764. Fresh-only AUROC: JSD 0.5202, κ 0.5910. All AUROCs equal `summary.json` to about 1e-16. | Closed |
+| m1–m3, m9 (DV6), m10, m8 wording | Log wording | I read `research_log.md`. The reproducibility scope, the label-smoothing floor (1.150), the "evaluated during training" wording, the missing seed-null for CKA (and its rise to 0.959), DV6 and the DV5 rounding note are now all correct. | Closed |
+| Suite | 114 passed | `REQUIRE_DATA=1 python -m pytest tests/ -p no:cacheprovider -q -W ignore::UserWarning -o addopts=""` gives **114 passed in 19.30 s**. | Verified |
+
+**Still open (Stage-5 preconditions, unchanged):**
+- **MJ3 (C1):** no validated error label and no ARCH/METH amendment. The best label still marks 45.9% of human-reference tokens as errors.
+- **MJ4 (C4):** sustained throughput ×3 per model type, plus the re-costing.
+- **m7:** chunk `branch_collapse_stats`.
+- **m8:** §6.4 tie-break fraction, §4.5 seed-null CKA and mode-mixing diagnostics.
+
+**New findings: no MAJORs.** Two nits:
+- **(i)** The "tie" label at step 700 in the Experiment C table, as above.
+- **(ii)** `experiments/results/C1_label_pilot/{config,summary}.json` record `dirty: True` at `2dae793`. That is probably the then-uncommitted review or log files. It does not matter, because I reproduced every number at HEAD with my own code.
+
+**Separating the claims:**
+- The tests pass, and they now pin the fused output and the signals.
+- The model fits 32/128 pairs exactly (verified in the first review).
+- Nothing yet speaks to the disagreement hypothesis.
