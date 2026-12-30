@@ -29,3 +29,10 @@ def test_empty_hypothesis_and_reorder_limitation():
     # phrase reorder: no shifts, so the moved block is (partly) labelled error -- documented limitation
     z = multiref_error_labels([3, 4, 1, 2], [[1, 2, 3, 4]])["z"]
     assert sum(z) == 2
+
+
+def test_equal_distance_references_tie_break_to_more_matches():
+    # Stage-4 review m5: both refs need 2 edits; ref 1 allows 2 exact matches, ref 0 only 1
+    hyp = [1, 2, 3]
+    out = multiref_error_labels(hyp, [[1, 8, 9], [1, 2, 3, 4, 5]])
+    assert out["edits"] == 2 and out["best_ref"] == 1 and out["z"] == [0, 0, 0]

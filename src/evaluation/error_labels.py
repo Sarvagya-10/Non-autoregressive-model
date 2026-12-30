@@ -6,7 +6,8 @@ choice on multi-reference data: two human references of the same E2E MR differ a
 
   For hypothesis h and each reference r, compute a minimum-cost token-level Levenshtein
   alignment (unit costs for substitution, insertion and deletion). Pick the reference
-  with the smallest edit distance (ties -> lowest reference index). Hypothesis token i
+  by the SAME lexicographic rule used inside one alignment: fewest edits, then most
+  exact matches, then lowest reference index (Stage-4 review m5). Hypothesis token i
   is labelled CORRECT (z_i = 0) iff it is aligned as an exact match in that alignment,
   otherwise an ERROR (z_i = 1: substituted or inserted).
 
@@ -18,7 +19,7 @@ Backtrace tie-break order is deterministic: match/substitute, then delete, then 
 from __future__ import annotations
 
 
-def _align_labels(h: list[int], r: list[int]) -> tuple[int, list[int]]:
+def _align_labels(h: list[int], r: list[int]) -> tuple[int, int, list[int]]:
     """Minimum-edit alignment; among minimum-edit alignments, the one with the MOST exact
     matches (lexicographic cost (edits, -matches)), so a token that can be matched at no
     extra cost is never labelled an error. Remaining ties: diagonal, then delete, then insert."""
@@ -51,7 +52,7 @@ def _align_labels(h: list[int], r: list[int]) -> tuple[int, list[int]]:
             j -= 1                              # reference token deleted from hypothesis
         else:
             i -= 1                              # hypothesis token inserted -> error
-    return d[n][m][0], z
+    return d[n][m][0], -d[n][m][1], z               # (edits, matches, labels)
 
 
 def multiref_error_labels(hyp: list[int], refs: list[list[int]]) -> dict:
@@ -60,10 +61,10 @@ def multiref_error_labels(hyp: list[int], refs: list[list[int]]) -> dict:
     assert refs, "need at least one reference"
     best = None
     for k, r in enumerate(refs):
-        e, z = _align_labels(hyp, r)
-        if best is None or e < best[0]:
-            best = (e, z, k)
-    e, z, k = best
+        e, mt, z = _align_labels(hyp, r)
+        if best is None or (e, -mt) < (best[0], -best[1]):
+            best = (e, mt, z, k)
+    e, _, z, k = best
     return {"z": z, "best_ref": k, "edits": e, "ter_noshift": e / max(1, len(refs[k]))}
 
 

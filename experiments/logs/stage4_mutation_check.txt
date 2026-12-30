@@ -1,0 +1,6 @@
+Stage-4 review MJ1/m6 mutation check (mutant applied to committed refine.py, full suite with -x, file restored via git checkout after each)
+M4_branch0_argmax (y = branch-0 argmax):           1 failed, 106 passed -> KILLED
+M5_branch0_kappa (kappa from branch 0 only):        1 failed, 106 passed -> KILLED
+M3_branch_argmax_swapped (trace branch order):      1 failed, 106 passed -> KILLED
+M6_disagreement_zero (trace argmax_disagreement=0): 1 failed, 106 passed -> KILLED
+Killing test: tests/test_spec_pinning.py::test_generate_emits_fused_argmax_and_fused_kappa

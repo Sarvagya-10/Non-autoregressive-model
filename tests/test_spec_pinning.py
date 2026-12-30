@@ -184,3 +184,62 @@ def test_tokenizer_rejects_ids_outside_realised_vocab():
         tok.decode([tok.vocab_size])
     with pytest.raises(ValueError):
         tok.decode([4000])
+
+
+# ---------------------------------------------------------------- Stage-4 review MJ1 / m6
+def _independent_pass(model, src, src_pad, canvas, lengths):
+    """Fused prediction and signals recomputed OUTSIDE generate(), straight from the
+    spec: p_k = softmax(head(h_k)) over V°, p_bar = mean_k p_k, y = argmax p_bar,
+    kappa = 1 - max p_bar, per-branch argmax, pairwise argmax disagreement."""
+    mem, _, _ = model.encode(src, src_pad)
+    pad = model.canvas_padding(lengths, canvas.shape[1])
+    hid = model.branch_hidden(canvas.masked_fill(pad, PAD), pad, mem, src_pad)
+    p = torch.stack([torch.softmax(model.head_logits(h), -1) for h in hid], 0)   # (K,B,T,V°)
+    p_bar = p.mean(0)
+    am = p.argmax(-1)
+    k = p.shape[0]
+    pairs = [(i, j) for i in range(k) for j in range(i + 1, k)]
+    dis = torch.stack([(am[i] != am[j]).double() for i, j in pairs], 0).mean(0) if pairs \
+        else torch.zeros_like(p_bar[..., 0])
+    return {"y": p_bar.argmax(-1) + NUM_SPECIALS, "kappa": 1 - p_bar.max(-1).values,
+            "branch_argmax": am + NUM_SPECIALS, "dis": dis, "valid": ~pad}
+
+
+@torch.no_grad()
+@pytest.mark.parametrize("k", [1, 2, 3])
+def test_generate_emits_fused_argmax_and_fused_kappa(k):
+    """MJ1: tokens, kappa, confidence-policy selection and trace fields of generate()
+    must equal an independent recomputation (kills 'branch-0 argmax' / 'branch-0 kappa'
+    mutants M4/M5 and trace mutants M3/M6)."""
+    cfg = tiny_config(n_branches=k)
+    torch.manual_seed(11)
+    model = CEPRNet(cfg).double().eval()
+    src, src_pad, _, _ = make_batch(cfg, [6, 9, 4], [1, 1, 1], seed=5)
+    lengths = torch.tensor([10, 14, 7])
+    n_passes = 4
+    r = generate(model, src, src_pad, n_passes=n_passes, policy="confidence",
+                 lengths=lengths, record_trace=True)
+    t_max = int(lengths.max())
+    # pass 0: all-MASK canvas
+    ref0 = _independent_pass(model, src, src_pad, torch.full((3, t_max), MASK), lengths)
+    v = ref0["valid"]
+    tr0 = r.trace[0]
+    assert torch.equal(tr0["tokens"][v], ref0["y"][v])
+    assert torch.allclose(tr0["kappa"][v], ref0["kappa"][v], rtol=1e-9, atol=1e-12)
+    assert torch.equal(tr0["branch_argmax"][:, v], ref0["branch_argmax"][:, v])
+    assert torch.equal(tr0["argmax_disagreement"][v], ref0["dis"][v])
+    assert (tr0["branch_argmax"][:, ~v] == -1).all()
+    # pass 1: confidence policy re-masks the n_1 positions with LARGEST kappa (least confident)
+    n1 = (lengths * (n_passes - 1)) // n_passes
+    for b in range(3):
+        L = int(lengths[b])
+        top = set(torch.topk(ref0["kappa"][b, :L], int(n1[b])).indices.tolist())
+        assert set(r.trace[1]["selected"][b].nonzero().flatten().tolist()) == top
+    # pass 1 re-predictions at selected positions = fused argmax on the re-masked canvas
+    sel1 = r.trace[1]["selected"]
+    canvas1 = tr0["tokens"].masked_fill(sel1, MASK)
+    ref1 = _independent_pass(model, src, src_pad, canvas1, lengths)
+    assert torch.equal(r.trace[1]["tokens"][sel1], ref1["y"][sel1])
+    assert torch.allclose(r.trace[1]["kappa"][sel1], ref1["kappa"][sel1], rtol=1e-9, atol=1e-12)
+    keep = v & ~sel1
+    assert torch.equal(r.trace[1]["tokens"][keep], tr0["tokens"][keep])

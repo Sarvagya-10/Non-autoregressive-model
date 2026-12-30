@@ -12,7 +12,10 @@ choice rather than error.
 Part (b), model outputs: an S4B checkpoint (128-example overfit; it does NOT generalise)
 generates for every val_select MR (I passes, predicted length). Each output token gets
 both labels; we report label rates and how well the pass-0 and final per-position
-signals (JSD, kappa) separate errors from correct tokens (AUROC). This exercises the
+signals (JSD, kappa) separate errors from correct tokens (AUROC). Score age matters
+(Stage-4 review m4): pass-0 scores are all fresh; "final" scores are STALE for every
+position not re-predicted in the last pass (Mask-Predict keeps old scores), so we also
+report "final_fresh" = final-pass positions with age 0 only. This exercises the
 pipeline only. It is not evidence about the disagreement hypothesis: the checkpoint is
 a memoriser and val_select is the selection split (no test data is used).
 """
@@ -60,8 +63,8 @@ def part_a(groups, tok) -> dict:
 
 @torch.no_grad()
 def part_b(model, groups, tok, n_passes: int, policy: str, batch_size: int) -> dict:
-    stats = {"pass0": {"pos": [], "ali": [], "jsd": [], "kappa": []},
-             "final": {"pos": [], "ali": [], "jsd": [], "kappa": []}}
+    stats = {name: {"pos": [], "ali": [], "jsd": [], "kappa": [], "age": []}
+             for name in ("pass0", "final")}
     ter, samples = [], []
     for s in range(0, len(groups), batch_size):
         gs = groups[s:s + batch_size]
@@ -79,6 +82,7 @@ def part_b(model, groups, tok, n_passes: int, policy: str, batch_size: int) -> d
                 d["pos"] += positional_error_labels(h, refs[0])
                 d["jsd"] += tr["jsd"][i, :L].tolist()
                 d["kappa"] += tr["kappa"][i, :L].tolist()
+                d["age"] += tr["age"][i, :L].tolist()
                 if name == "final":
                     ter.append(out["ter_noshift"])
                     if len(samples) < 5:
@@ -86,8 +90,14 @@ def part_b(model, groups, tok, n_passes: int, policy: str, batch_size: int) -> d
                                         "z_alignment": out["z"]})
     res = {"I": n_passes, "policy": policy, "n_mrs": len(groups), "mean_ter_noshift_final": float(np.mean(ter)),
            "samples": samples}
+    f = stats["final"]
+    fresh = [i for i, a in enumerate(f["age"]) if a == 0]
+    stats["final_fresh"] = {k: [v[i] for i in fresh] for k, v in f.items()}
     for name, d in stats.items():
         res[name] = {
+            "score_age": {"pass0": "all fresh", "final": "mixed (stale where age > 0)",
+                          "final_fresh": "fresh only (age 0 at final pass)"}[name],
+            "fraction_stale": float(np.mean(np.array(d["age"]) > 0)),
             "n_tokens": len(d["ali"]),
             "positional_error_rate": float(np.mean(d["pos"])),
             "alignment_error_rate": float(np.mean(d["ali"])),
@@ -133,7 +143,7 @@ def main() -> None:
     res["peak_rss_mb"] = rss.peak / 2**20
     run.write_json("summary.json", res)
     run.close()
-    for name in ("pass0", "final"):
+    for name in ("pass0", "final", "final_fresh"):
         print(f"part (b) {name}:", res["part_b_checkpoint"][name])
     print("peak RSS MB", res["peak_rss_mb"], "seconds", round(res["seconds"], 1))
 
