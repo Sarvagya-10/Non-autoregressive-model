@@ -1,0 +1,14 @@
+{
+  "checkpoint": "checkpoints/S4B_tiny128_seed0.pt",
+  "split": "val_select",
+  "passes": 4,
+  "policy": "jsd",
+  "batch_size": 50,
+  "threads": 8,
+  "exp_id": "C1_label_pilot",
+  "git": {
+    "commit": "0cb0eaf0ede9cd1280dce99041efd3cd75220f2c",
+    "branch": "feature/stage3-cepr-core",
+    "dirty": false
+  }
+}

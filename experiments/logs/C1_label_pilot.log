@@ -1,0 +1,4 @@
+part (a): {'n_mrs': 200, 'n_hypotheses': 1557, 'n_tokens': 39976, 'positional_error_rate': 0.9174254552731639, 'alignment_error_rate': 0.46698018811286773, 'mean_ter_noshift': 0.6373330957966534}
+part (b) pass0: {'n_tokens': 5250, 'positional_error_rate': 0.9171428571428571, 'alignment_error_rate': 0.6535238095238095, 'label_agreement': 0.6940952380952381, 'auroc_jsd_vs_alignment': 0.6451152213214923, 'auroc_kappa_vs_alignment': 0.6810903688501935, 'auroc_jsd_vs_positional': 0.6525746887719173, 'auroc_kappa_vs_positional': 0.6495319941275468}
+part (b) final: {'n_tokens': 5250, 'positional_error_rate': 0.9158095238095239, 'alignment_error_rate': 0.652952380952381, 'label_agreement': 0.6975238095238095, 'auroc_jsd_vs_alignment': 0.6508387374844216, 'auroc_kappa_vs_alignment': 0.6814167276141341, 'auroc_jsd_vs_positional': 0.6399082223443582, 'auroc_kappa_vs_positional': 0.6404587753442603}
+peak RSS MB 544.3671875 seconds 35.1

@@ -207,3 +207,96 @@ Conditions (tracked; implementation may begin):
 | DV2 | MinHash removal: any LSH candidate with exact Jaccard ≥ 0.9 is removed (306 train rows), not only those whose estimate is also ≥ 0.9 (170) | A conservative superset, consistent with "no tolerance" | Accepted by the Stage-3 reviewer |
 | DV3 | The tokenizer corpus contains each distinct MR once (not once per reference) | Prevents about 8× MR repetition from dominating the merges. The reviewer reproduced the vocabulary exactly from train only. | Accepted by the Stage-3 reviewer |
 | DV4 | The JSD implementation uses the relative log1p/expm1 form instead of H(p̄) − mean H(p_k) | Mathematically identical; needed for exact zeros and small-value precision | Required by Stage-3 review MJ1 |
+
+---
+
+## 2026-12-30: Stage 4, training mechanics and tiny-dataset overfitting (branch `feature/stage3-cepr-core`)
+
+All runs: CPU only, fp32, 8 threads, reference CEPR-Net at V = 3845 (**6,702,670 params**, DV1), canonical loss (ε = 0.1, λ_len = 0.1), AdamW (0.9, 0.98), lr 5e-4, linear warmup 10% then constant, wd 0.01, clip 1.0, uniform CMLM masking, seed 0. One reference per MR (deterministic SHA-1 subset of train), so exact match and position-wise errors are well defined. No diversity regulariser.
+
+**Successful tests ≠ successful learning.** The test suite (110 passed, `experiments/logs/stage4_pytest.txt`) shows the code does what the spec says. The runs below show the model can *fit* a tiny training set. Nothing here shows generalisation or that disagreement-guided refinement helps.
+
+### Experiment A: single batch (`S4A_single_batch_seed0`, 32 examples, 400 steps)
+- Commit 93a6ac7. `dirty: True` only because `docs/research_log.md` was edited during the run; the code was the committed code.
+- 461 s, peak RSS 959 MB, median 1,422 tok/s.
+- **Exact match 1.0** (BLEU 100, length accuracy 1.0) for every policy (jsd, confidence, random) at I ∈ {1, 2, 4, 8}, from step 200. Final loss 1.180, which is the label-smoothing floor.
+- Gradients finite at every step; 44% of steps clipped (grad norm > 1; max 3.86).
+- Final: JSD mean 0.0026, argmax disagreement 0, CKA(branch 0, branch 1) 0.81. Disagreement peaked mid-training (0.298 at step 100).
+- Held-out sanity (val_select, 64 MRs; not a result): BLEU 6.9, length accuracy 0.078.
+
+### Experiment B: 128 examples (`S4B_tiny128_seed0`, 1,200 steps)
+- Commit b56ad44 (clean). 1,708 s, peak RSS 2,013 MB (see DV5), median 1,396 tok/s.
+
+| Step | Loss | Exact match I=1 | Exact match I=4 (jsd) | BLEU I=4 |
+|---|---|---|---|---|
+| 100 | 5.463 | 0 | 0 | 0.3 |
+| 300 | 3.487 | – | – | 12.4 |
+| 400 | 2.504 | 0.031 | 0.008 | 47.6 |
+| 500 | 1.743 | 0.664 | 0.602 | 93.6 |
+| 600 | 1.380 | 0.961 | 0.977 | 99.7 |
+| 1200 | 1.216 | 1.0 | 1.0 | 100 |
+
+- Final: **exact match 1.0 for every policy and I**. Branch losses 1.217 / 1.216; length loss 0.0016.
+- Gradients finite at every step; 62% of steps clipped (max 4.0). Per-branch gradient-norm ratio median 0.999.
+- A2 mix weights at the end: (0.023, 0.026, 0.023, 0.928). The model stays close to the identity init (last layer).
+- Held-out sanity: BLEU 9.9, length accuracy 0.062. The model memorises; it does not generalise. This is expected at 128 examples.
+
+### Branch-collapse monitoring (oracle length, pass 0 on the training set)
+
+| Step | Fused acc | Oracle acc (either branch right) | JSD on errors / on correct | Argmax disagreement on errors | CKA |
+|---|---|---|---|---|---|
+| 100 | 0.107 | – | 0.003 / 0.004 | 0.297 | 0.941 |
+| 300 | 0.367 | 0.424 | 0.027 / 0.023 | 0.379 | 0.903 |
+| 400 | 0.734 | 0.797 | 0.070 / 0.050 | 0.509 | 0.817 |
+| 500 | 0.977 | 0.989 | 0.093 / 0.048 | 0.614 | 0.757 |
+| 600 | 0.998 | – | 0.165 / 0.025 | 0.800 | 0.715 |
+| 1200 | 1.0 | 1.0 | – / 0.0066 | – | 0.693 |
+
+- **No collapse observed** in this regime. CKA *fell* during training (0.94 → 0.69). Once the model was partly trained (steps 400–600), JSD was higher on errors than on correct positions, and the branches disagreed in argmax on 51–80% of errors.
+- When both branches were wrong, they chose the same wrong token 64–100% of the time (`both_wrong_same_token`). Disagreement therefore misses many shared errors.
+- At convergence both branches agree on everything (they are fitting the same 128 targets), so JSD → 0. Collapse can only be judged meaningfully on a non-memorised regime (Stage 5+).
+- Per the directive, no diversity regularisation was added.
+
+### Experiment C: does refinement improve or just change tokens? (I = 4, oracle length, train set)
+
+| Step | Policy | Token acc pass 0 → final | Repaired (wrong→right) | Damaged (right→wrong) |
+|---|---|---|---|---|
+| 300 | random | 0.367 → 0.362 | – | – |
+| 400 | jsd | 0.734 → 0.742 | 184 | 161 |
+| 400 | confidence | 0.734 → 0.750 | 256 | 209 |
+| 400 | random | 0.734 → 0.747 | 174 | 136 |
+| 500 | jsd | 0.977 → 0.974 | 31 | 38 |
+| 500 | confidence | 0.977 → 0.980 | – | – |
+| 500 | random | 0.977 → 0.982 | – | – |
+
+- Refinement mostly **changes** tokens. It repairs about as many as it damages, and net gains are ≤ 1.6 points.
+- On this tiny training set, **JSD-guided selection was not better than confidence or random selection** (slightly negative at step 500).
+- This is a single-seed, train-set, single-reference measurement on a memorising model. It is a mechanics check, not a test of the hypothesis. It is recorded as a negative early signal.
+
+### Reproducibility
+- Two 100-step reruns of the Experiment B config at commit 0cb0eaf (`S4B_tiny128_seed0_repro1/2`).
+- **0 mismatches** in every non-timing per-step field (loss, branch losses, gradient norms, A2 α, learning rate, masked counts).
+- The summaries (generation, trajectories, collapse statistics, samples, held-out) are identical apart from `exp_id`.
+- The step-1 loss (8.713674) equals that of the original Experiment B run.
+
+### Throughput (Stage-2 C4, partial)
+- Experiment B steady state, measured over its 28.5 min of training (per-step tok/s in thirds of the run): medians 1,417 / 1,379 / 1,395 tok/s (p10 ≈ 1,170–1,270).
+- This is above the Stage-0 synthetic benchmark (708–902 tok/s for an 11.5M model), as expected for a 6.7M model.
+- It is one run of about 28 min. The "≥10 min × 3" requirement and the budget re-costing are **not yet done**.
+
+### C1 pilot: positional vs multi-reference alignment labels (`C1_label_pilot`, val_select only)
+- **Model-free:** every human reference of 200 val_select MRs (1,557 hypotheses, 39,976 tokens) was labelled against the *other* references of its MR.
+  - The positional label marks **91.7%** of tokens as errors, which reproduces Stage-2 MJ1.
+  - The alignment label (`src/evaluation/error_labels.py`: Levenshtein, closest reference, maximal matches, no shifts) marks **46.7%**. Mean TER (no shifts) is 0.64.
+- **Finding:** the alignment label halves the spurious error rate. It still labels about half of a fluent human reference as wrong, because E2E references differ in structure, not just wording. **It is not yet a clean error label.**
+- Options for the reviewer and decision-maker:
+  - add TER block shifts;
+  - a slot-value (semantic) error label for MR attribute tokens;
+  - validate the disagreement signal on a synthetic task with a unique correct output (`src/data/synthetic.py`).
+- **Memoriser checkpoint** (S4B on val_select, I = 4, jsd): alignment error rate 65%. AUROC for predicting alignment errors: JSD 0.65, κ 0.68. This exercises the pipeline only and is not evidence.
+
+### Deviations (continued)
+
+| # | Deviation | Reason | Status |
+|---|---|---|---|
+| DV5 | `generate` computes the head and D4 signals in chunks of 512 selected positions (`_pass_outputs`). | Experiment B peaked at 2,013 MB. Profiling traced it to unchunked (K, N, V°) signal temporaries: about 350 MB per pass, RSS growing 0.55 → 1.7 GB over 4 passes. The change affects memory only. On the S4B checkpoint, 32 configs gave 0 token/argmax mismatches, max \|ΔJSD\| 2.8e-7, and peak 700 MB vs 1,785 MB. New test: `test_position_chunking_changes_memory_only`. Evidence: `experiments/logs/stage4_memory_fix.txt`. | For Stage-4 review. `branch_collapse_stats` is still unchunked (about 640 MB at N = 3001), and the reproducibility runs peaked at 1.4–1.5 GB. |
