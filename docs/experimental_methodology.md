@@ -1,9 +1,22 @@
 # Experimental Methodology
 
-Status: **v1.1, pre-registration draft** (2026-12-30). It replaces v1.0, which the Stage-0 review rejected. It must be re-checked by the reviewer (Stage 2) before any Stage-5 run. Nothing has been trained yet.
+Status: **v1.1.1, pre-registration draft** (2026-12-30). v1.1.1 reconciles v1.1 with D9 and architecture v0.2. v1.1 replaced v1.0, which the Stage-0 review rejected. This document must be re-checked by the reviewer (Stage 2) before any Stage-5 run. Nothing has been trained yet.
 Owner: Experimental Scientist.
-Scope: CPU-only training and evaluation of the single active architecture, **CEPR-Net** (serial encoder + cross-encoder communication + parallel decoder branches + disagreement-guided iterative refinement), against the four baselines of D3. Every model has about 7.7M parameters (estimate; §9).
-Binding inputs: `docs/stage1_decisions.md` (D1–D8), `docs/reviews/stage0_review.md`, `experiments/reports/cpu_benchmark.json`. Parameter formulas come from `docs/mathematical_architecture.md` §8 (being revised in parallel to v0.2; see §15 for the points that need agreement).
+Scope: CPU-only training and evaluation of the single active architecture, **CEPR-Net** (serial encoder + cross-encoder communication + parallel decoder branches + disagreement-guided iterative refinement), against the four baselines of D3. The reference model has **6,767,177 parameters** (architecture v0.2 R-M), and every matched model is within ±3% of it (§9).
+Binding inputs: `docs/stage1_decisions.md` (D1–D9), `docs/reviews/stage0_review.md`, `experiments/reports/cpu_benchmark.json`.
+**Authority (D9.4):** `docs/mathematical_architecture.md` v0.2 is authoritative for model definitions, losses (including per-branch terms), refinement policies (a)–(e) and their controls, token-error definition, the error head and the stop-head variants. This document references those definitions by name and section (ARCH §x) and does not redefine them. It owns data, splits, budget, selection, evaluation, statistics and decision rules.
+
+## Change log v1.1 → v1.1.1 (reconciliation with D9 and ARCH v0.2)
+
+| Item | Change |
+|---|---|
+| D9.3 lengths | S_max = T_max = **64** (was 64/48). Training pairs with target > 64 are dropped from training only, and the count is logged. Eval references are never dropped, and the fraction of eval refs > 64 is reported (§1.4) |
+| D9.2 reference, budget | Re-costed against the ARCH v0.2 reference (6,767,177) and its matched models (§9). **One scaling rule:** throughput ∝ 1 / training FLOPs per token pair, calibrated on the benchmark (57.5M FLOP/pair at 800 tok/s, ARCH §8.1), giving ~1,120 tok/s nominal for the reference, then ÷1.2 for padding and validation decoding. New total: **Stages 5–8 = 53.9 CPU-h** at the same 6M-token budget, with **≈ 6 h held as contingency** because FLOP scaling is optimistic for small GEMMs (§6) |
+| D9.4 open points | All four v1.1 §15 points are resolved by referring to ARCH: K=3 is 3×1 with decoder FFN 1367 (ARCH §8.3); losses and per-branch CE are ARCH §7; policies are ARCH §6.4; threshold stopping (f) and the learned stop head (g) are ARCH §6.5; the error head is ARCH §6.6; specials are ARCH §5.1 (six tokens, replacing v1.1's five); token error on oracle-length canvases is ARCH §5.3; the independent-ensemble and MC-dropout controls are as defined in ARCH §6.4. v1.1's own `combo` (logistic), adaptive-θ re-masking and `margin` definitions are withdrawn in favour of ARCH (d), (f) and (b-mar) |
+| D9.5 heads | The error head and the stop head are fit on self-generated canvases from the **train split** (ARCH §6.6), with thresholds and hyperparameters tuned on **val_select** and comparisons on val_eval. Costed in R10/R13 |
+| D9.1 labels | The ablation table (§5.1) uses D9.1's labels exactly: A/B, C, D/E (with the policy sub-study), F, G, H, H_dis, H_div |
+| D9.6 | GLAT/CTC stays a reserve row. AR 6+1 is a 1-seed supplementary row |
+| Diffusion-LM uses E2E | **Verified** (arXiv 2205.14217). Note that it uses E2E text for controllable generation, not the MR→text protocol (§1.1) |
 
 Once the reviewer accepts this document, every later change goes into the **Deviation log** (§16) with a date and a reason. Sections are not edited silently.
 
@@ -13,7 +26,7 @@ Once the reviewer accepts this document, every later change goes into the **Devi
 
 | Finding | What v1.0 did | Fix in v1.1 | Where |
 |---|---|---|---|
-| **B1** run matrix infeasible; warmup broken | Planned at 1.5–3k tok/s, ~190 runs, 100-min cap, 1,000 warmup steps | Planned at the measured **800 tok/s** (11.48M), scaled by compute-relevant parameters. 20 rows in priority order, **59.8 CPU-h** for Stages 5–8 including data prep and evaluation, cut from the bottom. Warmup is 10% of steps. Checkpoints are decoded every 10% of steps. Token counting is stated (source + target, non-pad, same as the benchmark) | §6 |
+| **B1** run matrix infeasible; warmup broken | Planned at 1.5–3k tok/s, ~190 runs, 100-min cap, 1,000 warmup steps | Planned at the measured **800 tok/s** (11.48M), scaled by compute-relevant parameters. Rows in priority order, 59.8 CPU-h in v1.1 and **53.9 CPU-h + ≈ 6 h contingency in v1.1.1** for Stages 5–8 including data prep and evaluation, cut from the bottom. Warmup is 10% of steps. Checkpoints are decoded every 10% of steps. Token counting is stated (source + target, non-pad, same as the benchmark) | §6 |
 | **B2** composite score can be won by a fast, low-quality model | 10-criterion weighted rank score | **Composite score and tournament removed.** Each dimension is reported separately, Pareto fronts are drawn, and each ablation has a pre-stated decision rule | §8, §10 |
 | **M3** QQP split ambiguous and biased (key order) | Component-key-order fill | QQP removed. All carving uses a **salted SHA-1 of a normalized group key**, ordered by hash value, never by key. The group key is the canonical MR, so a group never crosses splits | §2 |
 | **M4** param targets conflict | 9.5M ± 5%, shrink-FFN-or-depth | D2 adopted: ±3% of the minimal CEPR-Net reference, matched by changing **FFN width only**, with FLOPs, A and latency reported separately | §9 |
@@ -22,7 +35,7 @@ Once the reviewer accepts this document, every later change goes into the **Devi
 | **M8** (METH part) slots 4–7 undefined | Empty rows | Every arm has an exact run id and config (§5). Disagreement-guided re-masking is now the central refinement policy, and the learned stop head is ablation G | §5 |
 | **M9** token budget vs wall-clock cap inconsistent | Both, whichever came first | **Fixed token budget only, no wall-clock cap.** Heavier models take longer, and the runtime estimate is recorded before launch | §6.2 |
 | **M10** strong baselines missing | — | Deep-encoder/shallow-decoder AR (6-1, param-matched) added as R15. GLAT is **deferred** to the reserve list (R20) because D3 fixes the four baselines and the budget is full. Flagged as only partly resolved | §5, §6 |
-| m3 S/T_max = 128 | — | Per-task **S_max = 64, T_max = 48**, from measured length samples. Flagged for architecture v0.2 | §1.4, §15 |
+| m3 S/T_max = 128 | — | Per-task lengths from measured samples; in v1.1.1 these are **S_max = T_max = 64** per D9.3 | §1.4, §15 |
 | m4 special tokens and vocab restriction | 6 tokens incl. `<sep>` | One list of 5 tokens. NAR canvases mask PAD/MASK/BOS/EOS/UNK | §3 |
 | m6 robustness criterion | ARCH used Δ ≤ seed std | One criterion used everywhere: §10.1 (two-level bootstrap CI excludes 0 **and** Δ > max(2σ, X)) | §10, §11 |
 | m8 tokenizer leakage | Ambiguous "train split" | BPE trained on the **post-split, post-leakage-filter train partition** only | §3 |
@@ -82,7 +95,7 @@ RAM rule: training, decoding and each metric model run in **separate processes, 
 - (ii) **Suitable for NAR.** The output is strongly conditioned on the input (content selection from a slot set), which reduces target multimodality compared with open-ended generation. Targets are short (measured below), and there are ~8 references per MR, so multi-reference BLEU is more stable.
 - (iii) **Established metrics.** BLEU/NIST/METEOR/ROUGE-L/CIDEr come from the challenge, and slot error rate (SER) is an exact, task-specific semantic metric.
 - (iv) Public test references, so test is a true held-out set that is used once.
-- (v) Used as a benchmark for non-autoregressive / diffusion text models (e.g. Diffusion-LM, Li et al. 2022, *from memory; to be confirmed by the literature agent*).
+- (v) Used in non-autoregressive / diffusion text work. Diffusion-LM (Li et al., NeurIPS 2022, arXiv 2205.14217) trains on E2E (verified 2026-12-30). It uses the E2E *texts* for (controllable) language modelling, not the MR→text protocol, so its numbers are not directly comparable to ours.
 - (vi) Small download (~12 MB), no login.
 
 ### 1.2 Attribution and ShareAlike obligations
@@ -118,7 +131,11 @@ Not considered further (license excluded by D5 or not verified): QQP (Quora ToS,
 2. **Source linearization:** the original MR string (`name[The Eagle], eatType[coffee shop], ...`) is kept verbatim after normalization, with its slot order as given.
 3. Drop rows with an empty MR or ref. Drop exact duplicate (MR, ref) rows within a split.
 4. **Canonical MR key** (used for grouping, hashing and overlap checks): parse `slot[value]` pairs, then lowercase, strip, sort by slot name and join as `slot=value;...`.
-5. Length limits, applied after BPE on **train only**: src ≤ 64 and tgt ≤ 48 BPE tokens (sample estimate: drops ~0.3% of train). Evaluation splits are **never filtered**. Every model's output length is capped at T_max = 48 (NAR: T̂ clamped to [1, 48]; AR: at most 48 tokens plus `</s>`). Refs longer than 48 tokens (~1.5% of dev/test rows in the sample) therefore put a small, identical ceiling on every model, and this is reported.
+5. **Lengths (D9.3): S_max = T_max = 64 BPE tokens.**
+   - Training pairs whose target exceeds 64 tokens are dropped **from training only**, and the count is logged. Sample estimate: < 0.1%, since the sample maximum was 53 train tokens.
+   - Training pairs whose source exceeds 64 are dropped the same way (none expected; sample maximum 43).
+   - **Evaluation references are never dropped.** The fraction of eval references longer than 64 tokens is reported (sample: the dev/test maximum was 81, and ≈ 1.5% exceeded 48; > 64 is expected well under 1%).
+   - Every model's output is capped at 64 tokens: NAR T̂ is clamped to [1, 64] (ARCH §5.2); AR generates at most 64 tokens plus `[EOS]`. This ceiling is identical for all models.
 6. Training examples are all (MR, ref) rows. Evaluation produces **one output per MR**, scored against all of that MR's references.
 
 ### 1.5 Synthetic debug task (unchanged in purpose)
@@ -165,143 +182,137 @@ The two validation sets are disjoint by construction and do not change after the
 ## 3. Tokenization and target conventions
 
 - One joint **byte-level BPE**, `tokenizers` 0.19.1, `vocab_size=4096`, `min_frequency=2`, `add_prefix_space=True`. It is trained on the MR strings and references of the **post-split, post-leakage-filter train partition only** (m8), in hash order. The realised vocabulary size V_real is recorded. If V_real < 4096 (a small-domain corpus), it is accepted, and the parameter reference (§9) is recomputed with V_real *before* any Stage-5 run.
-- **Special tokens** (one list for every model; m4): ids 0–4 = `<pad>`, `<s>`, `</s>`, `<unk>`, `<mask>`. There is no `<sep>`.
-- **Targets:** NAR targets are stored *without* `</s>`, and the length-head target is the number of BPE tokens. AR targets are `<s> y </s>`, so AR generates at most 48 + 1 tokens.
-- **Vocabulary restriction:** at valid NAR canvas positions, `<pad> <s> </s> <unk> <mask>` are set to −∞. For AR, `<pad> <s> <unk> <mask>` are set to −∞.
+- **Special tokens:** the six specials of ARCH §5.1 (`[PAD] [UNK] [BOS] [EOS] [MASK] [SEP]`), one list for every model (m4). `[SEP]` is reserved and unused on E2E.
+- **Targets:** per ARCH §5.1. NAR targets are EOS-free, and T is the length-head target. AR uses `[BOS]` … `[EOS]`, so it takes T+1 steps and generates at most 64 + 1 tokens.
+- **Vocabulary restriction:** NAR outputs are restricted to the non-special set 𝒱° at valid canvas positions (ARCH §5.1). AR masks `[PAD] [UNK] [BOS] [MASK] [SEP]`.
 - Metrics are computed on detokenized strings (`decode(skip_special_tokens=True).strip()`). The only exception is `rep_consec_bpe`.
 
 ---
 
 ## 4. Models and decoding settings
 
+All model definitions are in ARCH v0.2 (D9.4). The rows below fix only *which* model plays which role, and the decoding settings used for selection and reporting.
+
 ### 4.1 The four baselines (D3)
 
-| Id | Model | Definition | Selection decoder (for checkpoints) | Reported decoders |
+| Id | Model (ARCH v0.2 definition) | Params (ARCH §8.3) | Selection decoder (for checkpoints) | Reported decoders |
 |---|---|---|---|---|
-| B1 | **AR Transformer** | Same tokenizer, d_model and encoder (L_enc=3, no A2); 4 causal decoder blocks; params matched ±3% via decoder FFN width (D2). **Incremental KV cache** for self-attention plus cached cross K/V | greedy | **greedy (main row)**; beam 4 (separate row, quality and latency) |
-| B2 | **Vanilla NAT** | Same encoder; single decoder of 4 blocks; length classifier; trained on fully masked canvases; one pass (I=1) | I=1, ℓ=1 | I=1, ℓ ∈ {1, 3} |
-| B3 | **Mask-Predict (CMLM)** | Same; uniform-masking training; confidence re-masking with the linear schedule | I=4, ℓ=1 | I ∈ {1, 2, 4, 8}, ℓ ∈ {1, 3} |
-| B4 | **CEPR-Net minimal** | Encoder L_enc=3 + **A2(i)** cross-encoder aggregation (the single first mechanism, D1); Config 1 parallel, **K=2 × L_b=2**, gate fusion; **per-branch auxiliary CE on** (λ_br=0.3), required so that each branch's p_k is a calibrated distribution for the disagreement signals; uniform masking; refinement policy = generalized JSD | I=4, ℓ=1, JSD policy | I ∈ {1, 2, 4, 8}, ℓ ∈ {1, 3}, all policies of §5.2 |
+| B1 | **AR Transformer**: 3 enc + 4 causal dec, no length head. **Incremental KV cache** (self-attention + cached cross K/V) | 6,750,208 (−0.25%) | greedy | **greedy (main row)**; beam 4 (separate row) |
+| B2 | **Vanilla NAT**: K=1×4, no A2, 100% masking in training (ARCH §7), I=1 | 6,766,656 | I=1, ℓ=1 | I=1, ℓ ∈ {1, 3} |
+| B3 | **Mask-Predict (CMLM)**: K=1×4, no A2, uniform masking, policy (b) confidence | 6,766,656 | I=4, ℓ=1 | I ∈ {1, 2, 4, 8}, ℓ ∈ {1, 3} |
+| B4 | **CEPR-Net minimal (reference, R-M)**: 3 enc (d_ff 768) + A2(i), K=2×2, mean-of-probabilities fusion, per-branch CE (ARCH §4.3, §7) | **6,767,177** | I=4, ℓ=1, policy (c) disagreement | I ∈ {1, 2, 4, 8}, ℓ ∈ {1, 3}; policies (a)–(e) and controls |
 
-Main-comparison rows are **AR greedy** and **NAR ℓ=1**, the symmetric "no search" settings. Beam 4 (AR) and ℓ=3 (NAR) appear in a separate "with search" table and are never mixed into the main rows.
+- Main-comparison rows are **AR greedy** and **NAR ℓ=1**, the symmetric "no search" settings. Beam 4 (AR) and ℓ=3 (NAR) appear in a separate "with search" table and are never mixed into the main rows.
+- B3 is also the {A2 off, K=1} cell of the 2×2 factorial {A2 on/off} × {K=2, K=1} noted in ARCH §8.3 (B4, R11, R12, B3). The A2 × branches interaction is estimated from these four arms at no extra cost.
 
-### 4.2 Refinement policies (inference-time; same checkpoint)
+### 4.2 Refinement policies, stopping and heads
 
-At pass t ≥ 1 with the linear schedule n_t = ⌊T̂(I−t)/I⌋ (computed per row from that row's T̂_b), the n_t positions with the highest **re-mask score** are re-masked:
+These are referenced, not redefined:
+- selection policies (a) random, (b) confidence, (c) disagreement (generalized JSD), (d) rank-combined (w = 0.5 fixed; sensitivity w ∈ {0.25, 0.75} chosen on val_select), (e) learned error head;
+- cheap controls (b-ent) entropy, (b-mar) margin, (b-flip) inter-iteration change;
+- optional controls: MC-dropout and the independent ensemble;
+- all of the above: ARCH §6.4, with the count schedule in ARCH §6.3;
+- stopping: (f) threshold stopping and (g) the learned stop head, ARCH §6.5;
+- error head: ARCH §6.6.
 
-| Policy | Re-mask score at position i |
-|---|---|
-| `conf` (control, Mask-Predict) | 1 − max_v p̄_i(v) |
-| `jsd` (primary) | d_i = H(p̄_i) − (1/K) Σ_k H(p_k(·\|i)) |
-| `argmax_dis` | share of branch pairs with different argmax |
-| `entropy` | H(p̄_i) |
-| `margin` | −(p̄_i(top1) − p̄_i(top2)) |
-| `combo` | logistic-regression score on [conf, jsd], fitted on val_select token errors (§5.3) |
-| `random` | uniform random (seeded) |
-
-All policies update only re-masked positions, and scores of positions that are not re-masked are carried over (ARCH §6).
+**Fitting of the error head and the stop head (D9.5).** Both are fit post hoc with the decoder frozen, on self-generated canvases from a hash-selected subset of the **training split** (ARCH §6.6: 20k training pairs, gold length, I_max = 8; selection uses the same salted SHA-1 as §2). Every threshold and hyperparameter (τ for f, τ_q for g, w-sensitivity for d, the error-head option) is tuned on **val_select**. All comparisons are on **val_eval**. Heads are fit separately for each CEPR seed that is evaluated (s1 in R10, s2–s3 in R13).
 
 ### 4.3 Length
 
-T̂ = argmax of the length head, clamped to [1, 48]. With ℓ > 1, the top-ℓ lengths (each clamped) are decoded as a batch and selected by mean log-probability (CMLM rule).
+T̂ is clamped to [1, 64], with the length beam as in ARCH §5.2.
 
 ---
 
 ## 5. Experiments
 
-### 5.1 Ablations A–H (directive) mapped to run ids
+### 5.1 Ablations and studies (labels exactly as D9.1)
 
-| Ablation | Contrast | Arms | Cost type |
+| Label | Comparison (D9.1) | Arms / run ids | Cost type |
 |---|---|---|---|
-| **A / B** | no cross-encoder vs cross-encoder | **R11** CEPR K=2 *without* A2 (plain final-layer memory) vs **B4** (with A2(i)) | training (1 new arm) |
-| **C** | single vs multiple parallel decoders | **R12** CEPR K=1 (A2 on, single decoder of 4 blocks, conf policy) vs **B4** K=2. Both are matched ±3% and have equal A at equal I. The K=2 model is reported with `conf` (isolates branching) and with `jsd` (branching + its signal) | training (1 new arm) |
-| **D / E** | parallel decoding without vs with disagreement-guided refinement | B4 at **I=1** (D) vs B4 at I ∈ {2, 4, 8} with `jsd` (E); same weights | **inference only** |
-| **F** | fixed vs adaptive refinement | *fixed*: linear schedule, fixed I. *adaptive*: re-mask {i : d_i > θ} (at least 1 position, at most the linear-schedule count), with per-sequence stop when no position exceeds θ or the output does not change, up to I_max = 8. θ is tuned on val_select (grid of 6 quantiles of d on val_select) | **inference only** |
-| **G** | fixed vs learned stopping | *fixed*: fixed I. *heuristic*: no-change + confidence τ (ARCH §6; τ tuned on val_select). *learned*: stop head (d+2 params, stop-gradient input, ARCH §6) **trained post hoc on the frozen B4 checkpoint** (forward-only through the model, 0.6M tokens, R10), stop when q > 0.5 | inference + tiny head training |
-| **H** | branch count K ∈ {1, 2, 3, 4} | K=1 = R12, K=2 = B4, **R16** K=3 and K=4 | training (2 new arms) |
+| **A / B** | encoder **without** vs **with** cross-encoder communication (A2(i), parameter-matched) | **R11** no cross-encoder, K=2×2 (6,767,168) vs **B4** | training (1 new arm) |
+| **C** | single decoder (K=1×4) vs multiple parallel decoders (K=2×2) | **R12** K=1×4 with A2 on (6,766,665) vs **B4**. K=2 is reported with policy (b) (isolates branching) and with (c) (branching plus its signal) | training (1 new arm) |
+| **D / E** | parallel decoding without refinement (I=1) vs with disagreement-guided refinement (I ∈ {2, 4, 8}) | B4 at I=1 vs B4 at I ∈ {2, 4, 8} with (c). **Policy sub-study of E** at matched forward passes: (a), (b), (c), (d), (e) plus (b-ent), (b-mar), (b-flip) | **inference only** (+ head fit for e) |
+| **F** | fixed refinement schedule vs adaptive refinement (threshold stopping) | B4: fixed I vs (f) on top of the retained policy, with the no-change and mean-confidence rules as controls (ARCH §6.5). δ = **0.3 BLEU** for the τ criterion | **inference only** |
+| **G** | fixed stopping (fixed I) vs learned stop head | B4: fixed I vs (g) (ARCH §6.5), fit per D9.5 | inference + 9-parameter head fit |
+| **H** | branch counts K ∈ {1, 2, 3, 4}, 4 total decoder blocks where possible | K=1×4 = R12, K=2×2 = B4, **R16**: K=3×1 (decoder d_ff 1367; 6,767,438) and K=4×1 (6,768,201). The per-branch-depth confound and the A difference of K=3 (A=3 per pass) are stated with every result (ARCH §8.3) | training (2 new arms) |
+| **H_dis** | disagreement-vs-error validation study | ARCH §6.8 on B4 s1–s3 (main), K=3/K=4 s1 (exploratory); §5.3 | **inference only** |
+| **H_div** | diversity mechanisms | **Run only if** the ARCH §6.7 collapse criterion fires on B4. Then diversity source 2 (one new arm) is trained, budgeted from the contingency (§6.4) | conditional training |
 
-- **Branch layout for H** follows architecture v0.2. The methodology requires (i) total params within ±3% of the reference by **decoder FFN width only**, (ii) reported A (decoder-block evaluations per sentence) and analytic FLOPs, and (iii) reuse of the R12 and B4 checkpoints. If v0.2 keeps K·L_b = L_dec = 4, K=3 cannot be expressed. H is then K ∈ {1, 2, 4}, recorded in the deviation log.
-- **Stage 7 decoder configurations** (D1): hierarchical (Config 2), iterative unshared (Config 3), combined (Config 4). Each is 1 seed, trained under the same recipe as B4 (R17), and compared with B4 on val_eval as exploratory screening.
+**Stage 7 decoder configurations** (D1): hierarchical, iterative and hybrid (ARCH §11). Each is 1 seed, trained under the B4 recipe (R17), and compared with B4 on val_eval as exploratory screening.
 
-Every inference-time comparison (D/E, F, G, policies, validation study) is run on **each available seed of the same checkpoints** (B4 s1–s3, and K=3/4 s1). The paired difference per seed is the unit of the seed statistics (§11.2). These comparisons cost no training.
+Every inference-time comparison (D/E and its policy sub-study, F, G, H_dis) is run on **each available seed of the same checkpoints**. The per-seed paired difference is the unit of the seed statistics (§11.2). These comparisons cost no training.
 
-### 5.2 Refinement-policy comparison (core of D/E)
+### 5.2 Policy sub-study of E (matched forward passes)
 
-On B4 (3 seeds), for each I ∈ {2, 4, 8}: `conf` vs `jsd` vs `argmax_dis` vs `entropy` vs `margin` vs `combo` vs `random`. Policies are compared as **controllers at matched forward passes**: equal I on the same model means equal decoder-block evaluations A. Adaptive variants (F, G) are compared against fixed policies at equal *mean* A, and their A is reported. `random` is the floor and `conf` is the control.
+- On B4 (3 seeds), at each I ∈ {2, 4, 8}, all policies of §4.2 are run with identical count schedule, passes and canvas. This gives equal decoder-block evaluations A and equal FLOPs up to scoring cost (ARCH §6.4). Adaptive variants (F, G) are compared with fixed policies at equal *mean* A, and their A is reported.
+- **Outputs:** sacreBLEU, chrF++, SER, mean passes, A, and the edit dynamics of ARCH §6.8: **change rate** (re-masked tokens whose prediction changes), **repair rate** (wrong→right) and **damage rate** (right→wrong), plus net repair, per pass on oracle-length canvases. The fraction of (c) selections decided by the tie-break is also reported.
 
-Outputs per policy and I:
-- sacreBLEU, chrF++, SER, mean passes and A;
-- **edit dynamics**, aggregated over passes t ≥ 1:
-  - the fraction of re-masked tokens whose prediction changes;
-  - among re-masked tokens, the fractions **wrong→right** and **right→wrong**, with correctness judged against the designated reference r* on length-correct canvases (§5.3);
-  - the net correction rate (wrong→right − right→wrong).
+### 5.3 H_dis: disagreement-vs-error validation study
 
-  A policy that re-masks many tokens which then do not change wastes passes. A high right→wrong rate means the controller damages correct tokens.
-
-### 5.3 Disagreement-vs-error validation study (D4; Stage 6)
-
-Every signal is evaluated as an **error detector on the model's own drafts**: the tokens the model actually produced, under its own decoding, not teacher-forced inputs.
-- **Data:** val_eval. For each MR, one designated reference r* (smallest salted hash among its refs).
-- **Draft settings:**
-  - *Primary (D4):* the canvas length is forced to |r*| (length-correct canvases), and the model decodes its own draft on that canvas with the `conf` schedule at I=4.
-  - *Secondary (fully own drafts):* predicted length T̂. A token is wrong if it is not matched in the minimum-edit-distance alignment to the closest reference (by token-level edit distance).
-- **States:**
-  - (a) the pass-0 draft (all positions scored);
-  - (b) the pass-1 draft of an I=4 run (re-masked positions scored);
-  - (c) the pass-2 draft of an I=4 run, needed for the inter-iteration signal (positions re-masked at pass 2 scored).
-- **Error labels:**
-  - strict e_i = 1[draft token ≠ r*_i] (primary);
-  - lenient e'_i = 1[draft token differs from position i of every reference of length |r*|] (secondary, where such refs exist).
-- **Signals (all inference-only, from the same forward passes):**
-  - generalized JSD (epistemic);
-  - argmax disagreement;
-  - confidence of p̄ (1 − max p̄, control);
-  - total entropy H(p̄) and margin of p̄ (top-1 − top-2);
-  - **inter-iteration change**: whether the token flipped between the previous and current pass (states b, c; binary, so AUROC is computed with ties);
-  - `combo`: logistic on [conf, JSD], fitted on val_select and evaluated on val_eval.
-- **Uncertainty decomposition (reported per state):** total H(p̄_i) = aleatoric (1/K) Σ_k H(p_k(·|i)) + epistemic d_i (JSD). Reported as corpus means, as the epistemic share d/H, and as the AUROC of each part separately. This shows whether errors come with branch disagreement or with uncertainty that all branches share.
-- **Metrics:**
-  - AUROC and AUPRC (with the error base rate), with 95% CIs from a bootstrap clustered by MR (B = 1,000);
-  - **rejection/retention curves:** token error rate among the retained tokens as the fraction retained goes from 100% to 10% (most-uncertain tokens rejected first), with the area under the curve, plus the oracle and random curves for reference;
-  - pairwise Spearman correlations between all signals;
-  - **incremental value of JSD beyond confidence:** AUROC of JSD *within* confidence deciles (averaged), and ΔAUROC(combo − conf).
-- **Optional, costed controls (reserve, bottom of the priority list):** MC-dropout (8 stochastic passes of the K=1 model, R22, ≈ 0.5 h inference) and the independently trained ensemble (K=1 seeds 1+2, which is free once R14 has run).
-- **Branch-collapse diagnostics:** mean JSD; linear CKA between branches against the seed-null CKA (ARCH §4.7); per-branch, fused and oracle accuracy. If JSD ≈ 0 or CKA ≥ the seed null, this is reported as a finding (D4) before any diversity mechanism is considered.
-- **Run on:** B4 s1–s3 (main); K=3 and K=4 s1 (exploratory); and the **non-communicating ensemble** (K=1 seeds 1+2 averaged as two "branches"; unmatched, 2× params; inference-time, the control for "communication" in multi-branch claims; review missed item).
+The protocol is ARCH §6.8, with the token-error definition of ARCH §5.3: oracle-length canvases running the real refinement procedure (the model's own drafts), policy (b) as the trajectory generator, pass 0 primary, passes 1..I−1 at I=4 secondary, and the T̂ = T subset as the robustness check. The methodology adds the following only:
+- **Multi-reference data:** for each val_eval MR, the "gold" sequence is the designated reference r* (smallest salted hash among its references), and the oracle length is |r*|.
+- **Signals:** JSD, argmax disagreement, confidence, entropy, margin, inter-iteration change, rank-combined, and (after R10) the error head (ARCH §6.1, §6.4, §6.6).
+- **Reported metrics:**
+  - AUROC/AUPRC with the base rate, within-sentence AUROC and error capture (ARCH §6.8);
+  - **rejection/retention curves** (token error rate among retained tokens as 100%→10% are retained, most-uncertain first), with their area and the oracle and random curves;
+  - Spearman correlations between signals; ΔAUROC of κ+d over κ;
+  - calibration (ECE/Brier after isotonic maps fit on val_select);
+  - the uncertainty decomposition into total, aleatoric and epistemic parts, with the ambiguity-churn check (ARCH §6.8).
+- **CIs:** bootstrap clustered by MR, B = 1,000.
+- **Collapse report first:** the ARCH §6.7 protocol and criterion, computed before any refinement result is reported.
+- **Optional controls** (bottom of the priority list): MC-dropout on the K=1 model (R22; inference only) and the independent ensemble of 2 separately trained Mask-Predict models (ARCH §6.4), formed from **B3 s1 + s2**. These are already trained in R13, so the ensemble costs inference only; it is unmatched (2× params).
+- **Training-time collapse monitoring:** pairwise inter-branch JSD and d^arg at every val_select decode, on a fixed hash-selected batch of 512 val_select (MR, ref) pairs at pass 0 (ARCH §6.7). Logged in the train curve and the JSON (§13).
 
 ### 5.4 Optional experiments (reserve; only if budget remains, in this order)
 
-- R18: B2 seeds 2–3.
-- R19: **KD condition (D7).** The teacher is B1 s1 (trained on the same train partition). Distil train sources with beam 4, re-apply the length filter, report teacher BLEU/SER/copy-rate first, then retrain B1–B4 on distilled data (1 seed). All four use the same data condition.
-- R20: GLAT single-pass NAT (M10).
-- R21: AR + A2(i) (review M8 claim 1).
+- R19: **KD condition (D7).** The teacher is B1 s1 (trained on the same train partition). Distil train sources with beam 4, re-apply the length filter, report teacher BLEU/SER/copy-rate first, then retrain B1–B4 on distilled data (1 seed). All four use the same data condition. Collapse is re-measured under KD (ARCH §6.7).
+- R20: GLAT/CTC single-pass NAT (M10, D9.6).
+- R21: AR + A2(i) (6,750,217; review M8 claim 1).
+- R22: MC-dropout control.
 
 ---
 
 ## 6. Budget (B1, M9, D6)
 
-### 6.1 Throughput planning assumption
+### 6.1 Throughput planning rule (single, documented)
 
-- **Measured:** 800 tok/s (planning midpoint of 708–902) for the 11.48M benchmark model, counting **source + target tokens** with no padding.
-- **Scaling assumption (stated):** throughput ∝ 1 / N_eff, where N_eff = non-embedding parameters + one V×d output projection (input-embedding lookups cost no FLOPs, and the benchmark's untied head is counted once), plus the extra per-branch head work during training.
-  - Benchmark: N_eff ≈ 7.37M + 2.05M = 9.42M.
-  - B1/B2/B3/R12 (V=4096): ≈ 6.60M + 1.05M = 7.65M, giving ≈ 985 tok/s.
-  - B4 K=2 with per-branch CE on ~50% of positions: ≈ 8.7M, giving ≈ 865 tok/s.
-  - K=4: ≈ 9.8M, giving ≈ 770 tok/s.
-- **Planning rates** apply a further ÷1.2 for padding (bucketed, ~1.15×) and periodic val_select decoding (~5%). In **non-pad tokens per second**: **800** for AR/NAT/CMLM/K=1, **700** for K=2 and the Stage-7 configs, **650** for K=3/4, and 850 for AR 6-1.
-- **Stage 4 re-measures** the real models (one 50-step timing per model type at the frozen thread count). If any measured rate differs from these planning rates by more than 10%, the table is recomputed and rows are cut from the bottom **before** Stage 5. Token budgets are not changed. They are reduced uniformly for all models (and logged) only if the plan cannot fit even after cutting everything below priority 6.
+- **Measured:** 800 tok/s (planning midpoint of 708–902) for the 11.48M benchmark model, counting **source + target tokens** with no padding. ARCH §8.1 computes 57.5M training FLOPs per token pair (S=T=32) for that benchmark.
+- **Rule:** planning rate r(model) = 800 × 57.5M / F(model) ÷ 1.2.
+  - F = training FLOPs per token pair at S=T=32: forward × 3, with heads over masked rows for each branch, counted as in ARCH §8.1, which gives 41.2M for the reference. This assumes throughput ∝ 1/FLOPs.
+  - The ÷1.2 covers padding (bucketed, ~1.15×) and periodic val_select decoding (~5%).
+  - For the reference, this gives 800 × 57.5/41.2 ≈ **1,117 tok/s nominal** (ARCH's ~1,120) and **930 tok/s planning**.
+
+| Model | F (M FLOP / token pair) | Nominal tok/s | **Planning tok/s** |
+|---|---|---|---|
+| B4 reference; R11 no-cross; R17 Stage-7 configs (assumed ≈ reference) | 41.2 | 1,117 | **930** |
+| B1 AR (all target rows through the head) | 41.2 | 1,117 | **930** |
+| B2 Vanilla NAT (100% masking, so all rows) | 41.2 | 1,117 | **930** |
+| B3 Mask-Predict; R12 K=1×4 (one head, ~50% rows) | 38.0 | 1,211 | **1,009** |
+| R16 K=3×1 (d_ff 1367) | 44.2 | 1,041 | **867** |
+| R16 K=4×1 | 47.5 | 968 | **807** |
+| R15 AR 6+1 (enc d_ff 1031) | 41.0 | 1,122 | **935** |
+
+F values for models other than the reference are our computation with the same counting as ARCH §8.1 (per token pair: encoder per source token + cached cross K/V + decoder blocks per target token + K heads × masked fraction). They are estimates.
+
+- **FLOP scaling is optimistic for small GEMMs** (ARCH §8.1). Therefore ≈ 6 CPU-h of the 60 h are held as contingency (§6.4).
+- **Stage 4 re-measures** every model type (50 timed steps at the frozen thread count). If any measured rate is more than 10% below plan, the table is recomputed, the contingency is used first, and then rows are cut from the bottom, all before Stage 5. Token budgets change only if the plan cannot fit even after cutting everything below priority 6. In that case B is reduced uniformly for all models and the change is logged.
 
 ### 6.2 Fixed budget and schedule (all models)
 
-- **Token budget B = 6.0M non-pad (src+tgt) tokens per run.** E2E has ≈ 48 tokens per pair (sample-trained BPE: src ≈ 26, tgt ≈ 22.5, an estimate), so ≈ 2.0M tokens per epoch and B ≈ 3 epochs. **There is no wall-clock cap.** The pre-launch runtime estimate is written to the JSON.
-- Batch: ≈ 2,048 non-pad tokens (length-bucketed, the same token count as the benchmark), giving ≈ 2,930 optimizer steps.
-- AdamW (β = 0.9, 0.98; eps 1e-8; wd 0.01), **linear warmup for 10% of steps (≈ 293)**, then linear decay to 0 at the end of the budget. Dropout 0.1, label smoothing 0.1, grad-clip 1.0, fp32.
-- **lr grid** (same size for every family; D3): {4e-4, 8e-4, 1.6e-3}. Each grid run uses 1.2M tokens (20% of B) with the same schedule shape. Families: AR (grid on B1), single-decoder NAR (grid on B3; B2 uses B3's lr), CEPR (grid on B4; all CEPR variants and Stage-7 configs use it). lr is chosen by the same rule as checkpoints (§7). A best lr at the grid edge is reported as a limitation. The grid is not extended, because extending it for one family would break equal grid size.
+- **Token budget B = 6.0M non-pad (src+tgt) tokens per run.** E2E has ≈ 48 tokens per pair (estimate), so ≈ 2.0M per epoch and B ≈ 3 epochs. **There is no wall-clock cap.** The pre-launch runtime estimate is recorded.
+- Batch ≈ 2,048 non-pad tokens (length-bucketed), giving ≈ 2,930 optimizer steps.
+- Optimizer: AdamW (0.9, 0.98; eps 1e-8; wd 0.01), **linear warmup for 10% of steps (≈ 293)**, then linear decay to 0 at the budget. Dropout 0.1, label smoothing 0.1, grad-clip 1.0, fp32. Masking regimes are per ARCH §7.
+- **lr grid** (same size for every family; D3): {4e-4, 8e-4, 1.6e-3}. Each grid run uses 1.2M tokens (20% of B) with the same schedule shape. Families:
+  - AR (grid on B1; R15 uses it);
+  - single-decoder NAR (grid on B3; B2 uses it);
+  - CEPR (grid on B4; every CEPR variant and the Stage-7 configs use it).
+
+  The lr is chosen by the selection rule of §7. A best lr at the edge of the grid is reported as a limitation; the grid is not extended.
 - Checkpoints and val_select decoding every 10% of steps (10 decodes plus the final step).
 
 ### 6.3 Determinism
 
-Threads are frozen before **any** run, including synthetic: `torch.set_num_threads(T*)` (T* = 16 from the benchmark unless the Stage-4 re-measure on the real models differs), `set_num_interop_threads(1)`, `OMP_NUM_THREADS=T*`, and `num_workers=0`. Seeds control init, dropout, masking and batch order. One training process at a time.
+Threads are frozen before **any** run, including synthetic: `torch.set_num_threads(T*)` (T* = 16 from the benchmark unless the Stage-4 re-measure differs), `set_num_interop_threads(1)`, `OMP_NUM_THREADS=T*`, `num_workers=0`. Seeds control init, dropout, masking and batch order. Per-branch init seeds follow ARCH §6.7. One training process at a time.
 
 ### 6.4 Run table (priority order; cut from the bottom)
 
@@ -310,32 +321,32 @@ Hours = training tokens / planning rate + evaluation (§6.5). "Cum." is cumulati
 | Pri | Run id | Stage | Model / content | Seeds | Tokens per run | Train h | Eval h | Total h | Cum. h |
 |---|---|---|---|---|---|---|---|---|---|
 | 0 | R00 | 5 | Data download, normalization, leakage report, BPE | — | — | — | 0.30 | 0.30 | 0.3 |
-| 0 | R01 | 5 | Synthetic gate, 4 decoder types | 1 each | 0.25M | 0.35 | — | 0.35 | 0.6 |
-| 1 | R02 | 5 | lr grid AR (B1 arch) | 3 lr | 1.2M | 1.25 | 0.09 | 1.34 | 2.0 |
-| 1 | R03 | 5 | lr grid NAR family (B3 arch) | 3 lr | 1.2M | 1.25 | 0.09 | 1.34 | 3.3 |
-| 1 | R04 | 5 | lr grid CEPR family (B4 arch) | 3 lr | 1.2M | 1.43 | 0.09 | 1.52 | 4.8 |
-| 2 | R05 | 5 | **B1 AR** (greedy + beam rows) | s1 | 6M | 2.08 | 0.20 | 2.28 | 7.1 |
-| 2 | R06 | 5 | **B2 Vanilla NAT** | s1 | 6M | 2.08 | 0.10 | 2.18 | 9.3 |
-| 2 | R07 | 5 | **B3 Mask-Predict** | s1 | 6M | 2.08 | 0.20 | 2.28 | 11.6 |
-| 2 | R08 | 5 | **B4 CEPR-min** | s1 | 6M | 2.38 | 0.20 | 2.58 | 14.2 |
-| 3 | R09 | 6 | Validation study + D/E + F + policies on B4 s1 (inference) | — | — | — | 0.60 | 0.60 | 14.8 |
-| 3 | R10 | 6 | G: learned stop head on frozen B4 s1 | — | 0.6M fwd | 0.08 | 0.10 | 0.18 | 15.0 |
-| 4 | R11 | 8 | **A**: CEPR K=2 without A2 | s1 | 6M | 2.38 | 0.20 | 2.58 | 17.5 |
-| 4 | R12 | 8 | **C / H(K=1)**: CEPR K=1 | s1 | 6M | 2.08 | 0.20 | 2.28 | 19.8 |
-| 5 | R13 | 5 | Finalist seeds: B4, B3, B1 (incl. R09/R10 studies on B4 s2–s3) | s2, s3 | 6M | 13.10 | 1.50 | 14.60 | 34.4 |
-| 6 | R14 | 8 | Seeds for A and C: R11, R12 (+ non-communicating ensemble) | s2, s3 | 6M | 8.93 | 0.80 | 9.73 | 44.1 |
-| 6.5 | R15 | 5 | AR deep-enc/shallow-dec 6-1, enc FFN widened to match ±3% (M10) | s1 | 6M | 1.96 | 0.20 | 2.16 | 46.3 |
-| 7 | R16 | 8 | **H**: K=3, K=4 (+ validation study) | s1 each | 6M | 5.13 | 0.50 | 5.63 | 51.9 |
-| 8 | R17 | 7 | Stage 7: hierarchical, iterative, combined | s1 each | 6M | 7.14 | 0.75 | 7.89 | **59.8** |
-| — | *budget line ≈ 60 CPU-h* | | | | | | | | |
-| 10 | R18 | 5 | B2 seeds 2–3 (reserve) | s2, s3 | 6M | 4.17 | 0.20 | 4.37 | 64.2 |
-| 11 | R19 | — | KD condition, D7 (reserve) | s1 | 6M ×4 + distil | ≈ 9.5 | 0.6 | ≈ 10 | — |
-| 12 | R20/R21 | — | GLAT; AR+A2 (reserve) | s1 | 6M | ≈ 2.2 each | — | — | — |
-| 13 | R22 | 6 | MC-dropout uncertainty control on R12 s1 (inference only, reserve) | — | — | — | 0.5 | 0.5 | — |
+| 0 | R01 | 5 | Synthetic gate, 4 decoder types | 1 each | 0.25M | 0.30 | — | 0.30 | 0.6 |
+| 1 | R02 | 5 | lr grid AR (B1) | 3 lr | 1.2M | 1.07 | 0.09 | 1.16 | 1.8 |
+| 1 | R03 | 5 | lr grid NAR family (B3) | 3 lr | 1.2M | 0.99 | 0.09 | 1.08 | 2.8 |
+| 1 | R04 | 5 | lr grid CEPR family (B4) | 3 lr | 1.2M | 1.07 | 0.09 | 1.16 | 4.0 |
+| 2 | R05 | 5 | **B1 AR** (greedy + beam rows) | s1 | 6M | 1.79 | 0.20 | 1.99 | 6.0 |
+| 2 | R06 | 5 | **B2 Vanilla NAT** | s1 | 6M | 1.79 | 0.10 | 1.89 | 7.9 |
+| 2 | R07 | 5 | **B3 Mask-Predict** | s1 | 6M | 1.65 | 0.20 | 1.85 | 9.7 |
+| 2 | R08 | 5 | **B4 CEPR-Net minimal** (+ collapse report) | s1 | 6M | 1.79 | 0.20 | 1.99 | 11.7 |
+| 3 | R09 | 6 | H_dis + D/E policy sub-study (a–d + controls) + F on B4 s1 | — | — | — | 0.70 | 0.70 | 12.4 |
+| 3 | R10 | 6 | Error head + stop head fit on train-split canvases (20k pairs, I_max=8) for B4 s1; policy (e), G | — | inference | 0.50 | 0.10 | 0.60 | 13.0 |
+| 4 | R11 | 8 | **A**: no cross-encoder | s1 | 6M | 1.79 | 0.20 | 1.99 | 15.0 |
+| 4 | R12 | 8 | **C** / H(K=1): K=1×4 with A2 | s1 | 6M | 1.65 | 0.20 | 1.85 | 16.9 |
+| 5 | R13 | 5 | Finalist seeds B4, B3, B1 (+ R09/R10 studies and head fits on B4 s2–s3; independent ensemble B3 s1+s2) | s2, s3 | 6M | 11.47 | 1.50 | 12.97 | 29.8 |
+| 6 | R14 | 8 | Seeds for A and C: R11, R12 | s2, s3 | 6M | 6.89 | 0.80 | 7.69 | 37.5 |
+| 6.5 | R15 | 5 | AR deep-enc/shallow-dec 6+1 (supplementary, D9.6) | s1 | 6M | 1.78 | 0.20 | 1.98 | 39.5 |
+| 7 | R16 | 8 | **H**: K=3×1, K=4×1 (+ H_dis exploratory) | s1 each | 6M | 3.99 | 0.50 | 4.49 | 44.0 |
+| 8 | R17 | 7 | Stage 7: hierarchical, iterative, hybrid | s1 each | 6M | 5.37 | 0.75 | 6.12 | 50.1 |
+| 9 | R18 | 5 | B2 Vanilla NAT seeds | s2, s3 | 6M | 3.58 | 0.20 | 3.78 | **53.9** |
+| — | *contingency ≈ 6 h* | | throughput shortfall vs FLOP-scaled plan; or H_div (one arm ≈ 2.0 h) if collapse fires | | | | | | *≈ 60* |
+| 11 | R19 | — | KD condition, D7 (reserve) | s1 | 6M ×4 + distil | ≈ 7.5 | 0.6 | ≈ 8 | — |
+| 12 | R20/R21 | — | GLAT/CTC; AR+A2 (reserve) | s1 | 6M | ≈ 1.8 each | — | — | — |
+| 13 | R22 | 6 | MC-dropout control on R12 s1 (reserve, inference only) | — | — | — | 0.5 | 0.5 | — |
 
-**Totals for Stages 5–8 (inside the line): Stage 5 = 30.9 h, Stage 6 = 0.8 h, Stage 7 = 7.9 h, Stage 8 = 20.2 h; total = 59.8 CPU-h** (≈ 53.7 h training, ≈ 6.1 h evaluation/data). Stage 9 test evaluation (≈ 15 checkpoints plus ensemble rows, ≈ 2 h) is outside this budget.
+**Totals for Stages 5–8 (planned rows): Stage 5 = 30.5 h, Stage 6 = 1.3 h, Stage 7 = 6.1 h, Stage 8 = 16.0 h; total = 53.9 CPU-h**, plus ≈ 6 h contingency, which keeps the total ≤ 60. Training is ≈ 47.4 h, and evaluation, data and head fitting ≈ 6.5 h. Stage 9 test evaluation (≈ 2 h) is outside this budget.
 
-**Execution vs cut order.** Runs execute in stage order (5 → 6 → 7 → 8), but before each stage the remaining budget is recomputed from measured hours. Any unexecuted row with lower priority than what is affordable is dropped, lowest priority first. Of the 59.8 h, 15.0 h (priorities 0–3) deliver the four baselines and every inference-time study.
+**Execution vs cut order.** Runs execute in stage order (5 → 6 → 7 → 8). Before each stage the remaining budget is recomputed from measured hours, and unexecuted rows are dropped lowest priority first. Priorities 0–3 (13.0 h) deliver the four baselines and every inference-time study.
 
 ### 6.5 Evaluation cost (CPU estimates, val_eval = 347 MRs)
 
@@ -346,11 +357,11 @@ Hours = training tokens / planning rate + evaluation (§6.5). "Cum." is cumulati
 | Latency bs=1: 347 × ≥ 5 repeats | ~30 s (NAR I=1) to ~2 min (AR greedy) per config | plus 20-batch warm-up |
 | distilgpt2 PPL (82M) | load ~15 s + ~20 s for 347 outputs; refs scored once | separate process |
 | MiniLM-L6 embeddings (22M) | ~15 s for hyps; ~3k refs embedded once and cached | separate process |
-| BERTScore distilbert (66M), finalists only | ~2–3 min per system (≈ 2,970 hyp-ref pairs, max over refs) | optional |
-| LanguageTool | needs ~200 MB download + JVM ~0.5–1 GB RAM | test-only, finalists, if Stage 4 shows it fits in RAM |
+| BERTScore distilbert (66M), finalists only | ~2–3 min per system | optional |
+| LanguageTool | ~200 MB download + JVM ~0.5–1 GB RAM | test-only, finalists, if Stage 4 shows it fits in RAM |
 | Full standard eval per checkpoint | ≈ 10–15 min | budgeted at 0.2 h |
-| CEPR inference-study sweep (6 policies × 3 I + F/G variants, ~25 configs, latency for selected ones) | ≈ 0.4–0.6 h per seed | in R09/R13 |
-
+| Inference-study sweep on one CEPR seed (≈ 9 policies × 3 I + F/G + H_dis curves) | ≈ 0.5–0.7 h | R09, R13 |
+| Head fitting: self-generated trajectories for 20k train pairs at I_max=8 | ≈ 0.5 h per seed (≈ 1.8 GFLOP/sentence at ≈ 20 GFLOP/s effective, estimate) | R10, R13 |
 ---
 
 ## 7. AR fairness protocol (M5, D3)
@@ -359,9 +370,9 @@ Hours = training tokens / planning rate + evaluation (§6.5). "Cum." is cumulati
 2. **Main comparison: AR greedy.** Beam 4 (length penalty 1.0) is reported in a separate row, for quality and latency, and never enters Pareto fronts or decision rules.
 3. **Same data condition:** raw E2E for all four. KD only in R19, where all four are retrained.
 4. **Same tokenizer, same T_max, same token budget, same schedule shape, same lr grid size (3), same evaluation code.**
-5. **Same selection rule for every model:** the checkpoint (out of the 10 periodic plus final) and the lr with the **highest val_select sacreBLEU under the model's pre-registered selection decoder**: AR greedy; NAT I=1, ℓ=1; CMLM and all CEPR variants I=4, ℓ=1 (CEPR with `jsd`, K=1 with `conf`). Ties (within 0.1 BLEU) go to the earlier checkpoint. The selection decoder is fixed now and is not tuned.
+5. **Same selection rule for every model:** the checkpoint (out of the 10 periodic plus final) and the lr with the **highest val_select sacreBLEU under the model's pre-registered selection decoder**: AR greedy; NAT I=1, ℓ=1; CMLM and all CEPR variants I=4, ℓ=1 (K ≥ 2 with policy (c), K=1 and Mask-Predict with policy (b); ARCH §6.4). Ties (within 0.1 BLEU) go to the earlier checkpoint. The selection decoder is fixed now and is not tuned.
 6. **Latency settings:** identical thread count and protocol (§8.6). AR also gets a per-system-best thread row, as every model does.
-7. **Param matching:** AR within ±3% of the reference via decoder FFN width. Analytic FLOPs per sentence are reported at the actual generated length (AR: T+1 steps including `</s>`).
+7. **Param matching:** AR has 6,750,208 params (−0.25%, ARCH §8.3), so no adjustment is needed. Analytic FLOPs per sentence (ARCH §9 formulas) are reported at the actual generated length (AR: T+1 steps including `[EOS]`).
 
 ---
 
@@ -406,9 +417,25 @@ Fronts are drawn over (sacreBLEU, bs=1 latency), (sacreBLEU, bs=32 throughput), 
 
 ## 9. Parameter matching (D2, M4)
 
-- **Reference:** the minimal CEPR-Net (B4). The exact count is fixed by architecture v0.2. Estimate with ARCH §8.2 formulas at d=256, h=4, d_ff=1024, V=4096, S_max=64, T_max=48, L_enc=3, K=2×2: **7,679,292** (non-embedding ≈ 6.60M).
-- Every model in a comparison: **total trainable params within ±3%** (tied embeddings counted once). Matching is done by changing **FFN width only**: decoder FFN for decoder-side arms (B1, B2, B3, R12, R16, R17), encoder FFN for encoder-side arms (R11, R15). Depth and d_model stay fixed except where depth *is* the treatment (R15, which is matched by widening the encoder FFN to about 1,280; exact value logged).
-- Estimated unmatched deltas: B1 AR −0.18%, B2/B3 −0.02%, R11 −0.0001%. All are inside the band without any adjustment.
+- **Reference (D9.2):** CEPR-Net minimal, ARCH v0.2 R-M: 3 encoder layers, d=256, h=4, encoder d_ff=768, A2(i), K=2×2, V=4096, S_max=T_max=64. **6,767,177 params.**
+- Every model in a comparison: **total trainable params within ±3%** (tied embeddings counted once), matched by **FFN width only** (D2). All counts below come from ARCH §8.3:
+
+  | Model | Run | Params | Δ% | Matching change |
+  |---|---|---|---|---|
+  | CEPR-Net reference | B4 | 6,767,177 | — | — |
+  | No cross-encoder (A) | R11 | 6,767,168 | −0.000% | none |
+  | K=1×4, A2 on (C, H) | R12 | 6,766,665 | −0.008% | none |
+  | K=3×1 (H) | R16 | 6,767,438 | +0.004% | decoder d_ff 768→1367 |
+  | K=4×1 (H) | R16 | 6,768,201 | +0.015% | none |
+  | Vanilla NAT / Mask-Predict | B2 / B3 | 6,766,656 | −0.008% | none |
+  | AR | B1 | 6,750,208 | −0.251% | none |
+  | AR 6+1 | R15 | 6,768,682 | +0.022% | encoder d_ff 768→1031 |
+  | AR + A2(i) (reserve) | R21 | 6,750,217 | −0.251% | none |
+  | A2(iii) variant (not in the plan; listed for completeness) | — | 6,767,423 | +0.004% | encoder d_ff 768→596 |
+
+- If the realised BPE vocabulary differs from 4096 (§3), all counts are recomputed with the ARCH §8 script before Stage 5.
+- The post-hoc error head (353 params) and stop head (9 params) are reported separately (ARCH §8.2).
+- Stage-7 configurations are matched as specified in ARCH §11.
 - `src/models/param_budget.py` prints exact counts. A run outside ±3% refuses to start unless it is declared **unmatched** with its count and Δ% (e.g. the non-communicating ensemble, 2×).
 - Compute is reported separately, never folded into matching: analytic FLOPs at the iterations used, A, and measured latency.
 
@@ -429,12 +456,13 @@ Fronts are drawn over (sacreBLEU, bs=1 latency), (sacreBLEU, bs=32 throughput), 
 
 | Ablation | Retain the component/setting if (on val_eval) | Otherwise |
 |---|---|---|
-| **A/B** cross-encoder (B4 vs R11; 3 seeds each) | ΔQ > max(2σ_seed, X), robust, SER guard met, latency cost ≤ 5% | Reported as "no measurable benefit at this scale". If ΔQ < −max(2σ_seed, X) (robustly), reported as harmful |
-| **C** multiple vs single decoder (B4 vs R12; 3 seeds each) | (a) ΔQ > max(2σ_seed, X) at ≤ 10% latency cost, robust; **or** (b) non-inferior (ΔQ ≥ −X, robust lower CI bound ≥ −X) **and** disagreement is retained under D4 (so branches are needed for the signal) | Single decoder preferred; multi-branch reported as not justified |
-| **D/E** refinement vs none (B4, I=1 vs I*) | I* = the smallest I ∈ {2, 4, 8} whose val_select BLEU is within 0.5 of the best I. Retain refinement if ΔQ(I* − I=1) > max(2σ_Δ, x) on val_eval, with the same sign on all 3 seeds. Its latency is always reported against AR greedy | One pass (I=1) recommended. Refinement reported as not worth its cost |
-| **Disagreement policy** (`jsd` vs `conf`, D4) | Both hold: (1) validation, on primary own-draft length-correct canvases at state (a) pass 0 with the strict label: AUROC(JSD) − AUROC(conf) > max(2σ_Δ, 0.02), **or** AUROC(combo) − AUROC(conf) > max(2σ_Δ, 0.02), with the same sign on 3 seeds; and (2) end-to-end: at I*, BLEU(`jsd` or `combo`) − BLEU(`conf`) > max(2σ_Δ, x), same sign on 3 seeds, with the SER guard met | `conf` is the refinement policy. The disagreement result is reported as negative (a reportable outcome) |
-| **F** adaptive vs fixed | (a) adaptive is non-inferior (ΔQ ≥ −x, all seeds) with ≥ 20% fewer mean passes (or ≥ 20% lower bs=1 latency) than fixed I*; **or** (b) ΔQ > max(2σ_Δ, x) at ≤ the mean passes of fixed I* | Fixed schedule kept |
-| **G** learned vs fixed/heuristic stopping | Learned stop is non-inferior to the better of {fixed I*, heuristic} (ΔQ ≥ −x, all seeds) **and** uses ≥ 15% fewer mean passes than it; **or** ΔQ > max(2σ_Δ, x) at equal or fewer passes | The better of fixed/heuristic is kept |
+| **A/B** encoder without vs with cross-encoder communication (R11 vs B4; 3 seeds each) | ΔQ > max(2σ_seed, X), robust, SER guard met, latency cost ≤ 5% | Reported as "no measurable benefit at this scale". If ΔQ < −max(2σ_seed, X) (robustly), reported as harmful |
+| **C** single decoder K=1×4 vs multiple parallel decoders K=2×2 (R12 vs B4; 3 seeds each) | (a) ΔQ > max(2σ_seed, X) at ≤ 10% latency cost, robust; **or** (b) non-inferior (ΔQ ≥ −X, robust lower CI bound ≥ −X) **and** disagreement is retained under D4 (so branches are needed for the signal) | Single decoder preferred; multi-branch reported as not justified |
+| **D/E** without (I=1) vs with disagreement-guided refinement (B4) | I* = the smallest I ∈ {2, 4, 8} whose val_select BLEU is within 0.5 of the best I. Retain refinement if ΔQ(I* − I=1) > max(2σ_Δ, x) on val_eval, with the same sign on all 3 seeds. Its latency is always reported against AR greedy | One pass (I=1) recommended. Refinement reported as not worth its cost |
+| **E policy sub-study / H_dis** ((c) or (d) vs (b), D4) | Both hold: (1) **H_dis** (ARCH §6.8 primary unit, pass 0, oracle-length canvases): AUROC(d) − AUROC(κ) **or** ΔAUROC(κ+d vs κ) has a 95% CI excluding 0 **and** exceeds max(2σ_Δ, 0.02), with the same sign on 3 seeds. This is the ARCH §6.8 rule plus a minimum effect of 0.02. (2) **End-to-end:** at I*, BLEU((c) or (d)) − BLEU((b)) > max(2σ_Δ, x), same sign on 3 seeds, SER guard met. Policy (e) is compared with (b) by rule (2) alone | (b) confidence is the refinement policy. The disagreement result is reported as negative (a reportable outcome) |
+| **F** fixed schedule vs adaptive (threshold stopping (f)) | τ chosen on val_select by the ARCH §6.5 criterion with **δ = 0.3 BLEU**. Retain (f) if, on val_eval, it is non-inferior to fixed I_max (ΔQ ≥ −x, all seeds) with ≥ 20% fewer mean passes (or ≥ 20% lower bs=1 latency) | Fixed schedule kept |
+| **G** fixed I vs learned stop head (g) | (g) is non-inferior to the better of fixed I* and (f) (ΔQ ≥ −x, all seeds) **and** uses ≥ 15% fewer mean passes than it; **or** ΔQ > max(2σ_Δ, x) at equal or fewer passes | The better of fixed I*/(f) is kept |
+| **H_div** | Run only if the ARCH §6.7 collapse criterion fires. A diversity source is adopted if it un-fires the criterion **and** satisfies the D4 rule above | Collapse reported as the finding |
 | **H** K ∈ {1, 2, 3, 4} (1 seed for K=3/4) | Chosen K = the smallest K whose val_eval BLEU is within max(2σ_seed, X) of the best K. K=3/4 results are **screening only** (§11.4) | — |
 | **Stage 7 configs** (1 seed) | A config is flagged "promising" if ΔQ vs B4 s1 > max(2σ_seed, X) at ≤ 10% latency cost, with the paired bootstrap CI excluding 0. **No retention claim without 3 seeds**, which are not budgeted | Parallel (B4) stays the default |
 | **Baselines** (B4 vs B1/B2/B3) | Confirmatory comparisons in the Holm family (§11.3). B4 "beats X" only if ΔQ > max(2σ_seed, X), robust and Holm-adjusted. Speed claims follow the vision document: only at bs=1 **and** bs=32 against KV-cached greedy AR | — |
@@ -457,13 +485,13 @@ Fronts are drawn over (sacreBLEU, bs=1 latency), (sacreBLEU, bs=32 throughput), 
 1. B4 vs B3 (BLEU)
 2. B4 vs B2 (BLEU)
 3. B4 vs B1 greedy (BLEU)
-4. A2 vs no A2 (B4 vs R11)
-5. K=2 vs K=1 (B4 vs R12)
-6. AUROC(JSD) vs AUROC(conf)
-7. `jsd` vs `conf` refinement BLEU at I*
-8. I* vs I=1 (B4)
+4. A/B: B4 vs R11
+5. C: B4 vs R12
+6. H_dis: AUROC(d) vs AUROC(κ) at pass 0
+7. E sub-study: policy (c) vs (b) BLEU at I*
+8. D/E: I* vs I=1 (B4)
 
-Holm is applied to the two-level-bootstrap p-values. Everything else (F, G, H, Stage 7, policies other than `jsd`, beam/ℓ=3 rows, latency comparisons) is **exploratory** and labelled as such.
+Holm is applied to the two-level-bootstrap p-values. Everything else (F, G, H, H_div, Stage 7, policies other than (c), beam/ℓ=3 rows, latency comparisons) is **exploratory** and labelled as such.
 
 ### 11.4 What 1-seed screening can and cannot show
 - **Can:** detect differences that are large relative to MR-sampling noise (the paired bootstrap), rank arms coarsely, and rule out gross failures (divergence, collapse, copying).
@@ -472,7 +500,7 @@ Holm is applied to the two-level-bootstrap p-values. Everything else (F, G, H, S
 - **Precision:** with 347 MRs, the bootstrap SE of BLEU is *expected* to be of the order of 1 BLEU and lower for paired differences (estimate). Stage 5 reports the realised SEs and the minimum detectable effect. The thresholds are **not** changed after seeing them.
 
 ### 11.5 Limits of CPU-scale results
-- About 7.7M params and ≈ 3 epochs: rankings may change with scale or longer training. Learning curves (val_select BLEU vs tokens) are reported.
+- About 6.8M params and ≈ 3 epochs: rankings may change with scale or longer training. Learning curves (val_select BLEU vs tokens) are reported.
 - E2E is one English, single-domain data-to-text task, so there is no claim of generality to MT or open-ended generation. Numbers are not comparable to published WMT NAT results.
 - Latency is specific to this hybrid-core laptop CPU, fp32, PyTorch eager. GPU behaviour is not measured.
 - Automatic metrics only, including the fluency proxies (distilgpt2 PPL, optional LanguageTool) and our own SER matcher. There is no human evaluation.
@@ -491,7 +519,7 @@ Holm is applied to the two-level-bootstrap p-values. Everything else (F, G, H, S
 - **Experiment id:** `{YYYYMMDD}-e2e-{run_id}-{model}-s{seed}-{gitsha7}`, generated by the script. A **dirty tree refuses to start** except in `--debug`, where `-dirty` is appended and `git.dirty = true`.
 - Layout:
   - `experiments/results/<exp_id>.json`;
-  - `experiments/logs/<exp_id>.log` and `_train_curve.csv` (step, tokens, train_loss, lr, grad_norm, val_select_bleu, and for K ≥ 2: mean pairwise inter-branch JSD, mean generalized JSD, per-branch accuracy, gate usage entropy). These are measured at every val_select decode, at pass 0 on val_select, for **collapse detection over training**;
+  - `experiments/logs/<exp_id>.log` and `_train_curve.csv` (step, tokens, train_loss, lr, grad_norm, val_select_bleu, and for K ≥ 2: pairwise inter-branch JSD, mean generalized JSD, d^arg and per-branch accuracy, measured at every val_select decode on the fixed 512-pair val_select batch at pass 0, for **collapse detection over training**, ARCH §6.7);
   - `experiments/results/<exp_id>_outputs/{val_select,val_eval,test}.jsonl` (per-MR outputs, per-sentence metrics, and per-token signals for the validation study);
   - `checkpoints/<exp_id>/best.pt` (SHA-256 in the JSON).
 - One JSON per (checkpoint, decoding setting) evaluation, linked to its training JSON by `train_exp_id`.
@@ -509,14 +537,15 @@ Holm is applied to the two-level-bootstrap p-values. Everything else (F, G, H, S
     "license": "CC-BY-SA-4.0",
     "license_url": "https://github.com/tuetschek/e2e-dataset/blob/ab0d967dd5729ce455ef14ba9ffafc456a335264/README.md",
     "raw_file_sha256": {"trainset.csv": "...", "devset.csv": "...", "testset_w_refs.csv": "..."},
-    "split_salt": "cepr-e2e-v1.1-20261230",
+    "split_salt": "cepr-e2e-v1.1-20261230", "head_fit_subset_salt": "cepr-e2e-v1.1-20261230",
     "split_file_sha256": {"train": "...", "val_select": "...", "val_eval": "...", "test": "..."},
     "n_train_pairs": 0, "n_train_mrs": 0, "eval_split": "val_eval", "n_eval_mrs": 347,
     "data_condition": "raw", "leakage_report_sha256": "...",
-    "tokenizer_sha256": "...", "vocab_size": 4096, "s_max": 64, "t_max": 48
+    "tokenizer_sha256": "...", "vocab_size": 4096, "s_max": 64, "t_max": 64,
+    "n_train_dropped_len": 0, "frac_eval_refs_over_tmax": 0.0
   },
   "model": {"family": "cepr", "config_id": "cepr_min_k2_a2i", "config": {"...": null},
-            "params_total": 0, "params_non_embedding": 0, "param_ref": 7679292,
+            "params_total": 0, "params_non_embedding": 0, "param_ref": 6767177, "arch_doc_version": "v0.2",
             "param_delta_pct": 0.0, "matched": true},
   "seed": 1,
   "optimizer": {"name": "AdamW", "betas": [0.9, 0.98], "eps": 1e-8, "weight_decay": 0.01},
@@ -524,19 +553,22 @@ Holm is applied to the two-level-bootstrap p-values. Everything else (F, G, H, S
          "warmup_steps": 293, "warmup_frac": 0.1},
   "batch": {"tokens_per_batch": 2048, "grad_accum": 1},
   "budget": {"token_budget": 6000000, "token_unit": "non_pad_src_plus_tgt",
-             "planned_rate_tok_s": 700, "est_hours_prelaunch": 2.38, "wallclock_cap": null},
-  "selection": {"rule": "max val_select sacreBLEU", "decoder": {"I": 4, "length_beam": 1, "policy": "jsd"},
+             "planned_rate_tok_s": 930, "est_hours_prelaunch": 1.79,
+             "scaling_rule": "800*57.5/F_train_flops_per_pair/1.2", "wallclock_cap": null},
+  "selection": {"rule": "max val_select sacreBLEU", "decoder": {"I": 4, "length_beam": 1, "policy": "c_disagreement"},
                 "n_checkpoints_considered": 11, "selected_step": 0},
   "training": {"steps": 0, "tokens_seen": 0, "epochs": 0.0, "duration_sec": 0.0,
                "tokens_per_sec": 0.0, "peak_rss_mb": 0.0, "final_train_loss": 0.0,
                "diverged": false, "loss_spikes_per_1k": 0.0, "checkpoint_sha256": "...",
                "branch_jsd_curve": [{"step": 0, "pairwise_jsd": [[0.0]], "mean_gen_jsd": 0.0,
-                                     "branch_acc": [0.0], "gate_usage_entropy": 0.0}]},
-  "decoding": {"algorithm": "cepr_refine", "policy": "jsd", "I": 4, "adaptive": null,
-               "stop": "fixed", "length_beam": 1, "beam": 1,
+                                     "argmax_dis": 0.0, "branch_acc": [0.0]}]},
+  "heads": {"fit_split": "train", "fit_n_pairs": 20000, "tune_split": "val_select",
+            "error_head_sha256": null, "stop_head_sha256": null, "tau_f": null, "tau_q": null},
+  "decoding": {"algorithm": "cepr_refine", "policy": "c_disagreement", "I": 4,
+               "stop": "fixed|f_threshold|g_learned", "length_beam": 1, "beam": 1,
                "mean_passes": 0.0, "decoder_block_evals_A": 0.0, "gflops_per_sentence": 0.0,
-               "edit_dynamics": {"remasked_changed_frac": 0.0, "wrong_to_right_frac": 0.0,
-                                 "right_to_wrong_frac": 0.0, "net_correction": 0.0}},
+               "edit_dynamics": {"change_rate": 0.0, "repair_rate": 0.0,
+                                 "damage_rate": 0.0, "net_repair": 0.0, "tiebreak_frac": 0.0}},
   "metrics": {
     "bleu": 0.0, "bleu_signature": "nrefs:var|case:mixed|eff:no|tok:13a|smooth:exp|version:2.x",
     "chrf_pp": 0.0, "rougeL": 0.0,
@@ -548,15 +580,18 @@ Holm is applied to the two-level-bootstrap p-values. Everything else (F, G, H, S
     "bertscore_f1_rescaled": null, "lt_errors_per_100w": null,
     "bootstrap_ci95": {"bleu": [0.0, 0.0], "ser": [0.0, 0.0]}
   },
-  "validation_study": {"state": "pass0|pass1|pass2", "draft": "length_correct|own_length",
-                       "label": "strict|lenient", "base_error_rate": 0.0,
+  "validation_study": {"unit": "pass0|pass_t", "canvas": "oracle_length|that_eq_t_subset",
+                       "gold": "designated_ref_r_star", "base_error_rate": 0.0,
                        "auroc": {"jsd": 0.0, "argmax_dis": 0.0, "entropy": 0.0, "margin": 0.0,
-                                 "conf": 0.0, "flip": 0.0, "combo": 0.0, "aleatoric": 0.0},
+                                 "conf": 0.0, "flip": 0.0, "rank_combined": 0.0, "error_head": 0.0,
+                                 "aleatoric": 0.0},
+                       "within_sentence_auroc": {"...": 0.0}, "error_capture_at_n1": {"...": 0.0},
+                       "ece": {"...": 0.0}, "brier": {"...": 0.0}, "collapse_criterion_fired": false,
                        "auprc": {"...": 0.0}, "spearman": {"jsd_conf": 0.0, "...": 0.0},
                        "retention_curve_auc": {"jsd": 0.0, "conf": 0.0, "...": 0.0},
                        "uncertainty_decomp": {"total": 0.0, "aleatoric": 0.0, "epistemic": 0.0,
                                               "epistemic_share": 0.0},
-                       "auroc_jsd_within_conf_deciles": 0.0, "mean_jsd": 0.0, "branch_cka": [[1.0]]},
+                       "delta_auroc_kappa_plus_d": 0.0, "mean_jsd": 0.0, "branch_cka": [[1.0]]},
   "efficiency": {"threads": 4, "interop_threads": 1, "affinity": "P-cores", "repeats": 5,
                  "latency_bs1_ms": {"median": 0.0, "iqr": [0.0, 0.0]},
                  "bs32_sentences_per_sec": 0.0, "bs32_tokens_per_sec": 0.0,
@@ -576,19 +611,21 @@ Validation of required fields and types runs at write time, and invalid files go
 ## 14. Run order
 
 1. Stage 3/4: implementation; KV-cache equivalence test; param_budget check against §9; re-measure throughput and freeze T* (§6.1, §6.3); decide LanguageTool/e2e-metrics; validate the SER matcher.
-2. Stage 5: R00 → R01 gate → R02–R04 → R05–R08 → (R13, R15 per priority).
+2. Stage 5: R00 → R01 gate → R02–R04 → R05–R08 → (R13, R15, R18 per priority).
 3. Stage 6: R09, R10.
 4. Stage 7: R17 (if within budget).
-5. Stage 8: R11, R12, R14, R16.
+5. Stage 8: R11, R12, R14, R16 (H_div only if collapse fires, from contingency).
 6. Stage 9: freeze and commit configs, then a single test evaluation of the final models (B1–B4, R11, R12 at 3 seeds; others at 1 seed, labelled).
 
-## 15. Points requiring agreement with architecture v0.2 (flagged, not silently assumed)
+## 15. Former open points (resolved by D9.4: ARCH v0.2 is authoritative)
 
-1. V ≈ 4096 (V_real recorded), **S_max = 64, T_max = 48**, giving the reference ≈ 7,679,292 params (estimate). The exact number is set by ARCH v0.2.
-2. B4 must train with per-branch auxiliary CE (λ_br > 0) so that p_k exists and is calibrated for the JSD/argmax signals.
-3. The K=3 layout (if K·L_b = 4 is kept, H becomes K ∈ {1, 2, 4}).
-4. A2(i) is the single cross-encoder mechanism for ablation A/B (D1 "one mechanism first").
-5. The adaptive-θ re-masking variant (F) and the post-hoc stop-head training (G) need ARCH v0.2 to allow (a) a variable re-mask count and (b) training the stop head on a frozen model. Both are consistent with ARCH §6, which uses a stop-gradient input.
+| v1.1 open point | Resolution |
+|---|---|
+| Lengths and reference count | S_max = T_max = 64 (D9.3); reference 6,767,177 (D9.2, ARCH §8.2) |
+| Per-branch loss | Per-branch CE, no fused loss: ARCH §7 |
+| K=3 layout | 3×1 with decoder d_ff 1367: ARCH §8.3 |
+| Cross-encoder mechanism for A/B | A2(i): ARCH §3.1, §3.3 |
+| Adaptive refinement and stop heads | (f) threshold stopping and (g) learned stop head: ARCH §6.5. Error head: ARCH §6.6. Fitting per D9.5 (§4.2) |
 
 ## 16. Deviation log
 
@@ -608,6 +645,6 @@ Validation of required fields and types runs at write time, and invalid files go
 | `tatoeba_mt` gated; Tatoeba-Challenge training data CC BY-NC-SA 4.0 | **Verified** (HF API `gated: auto`; Tatoeba-Challenge README) |
 | `tuetschek/e2e-cleaning` has no license | **Verified** (GitHub API `license: null`, README has no license section) |
 | DART MIT tag; WebNLG GEM tag CC BY-NC 4.0; ViGGO tag CC BY-SA 4.0 | HF tags **verified**. The provenance conflict for DART is our inference |
-| Diffusion-LM uses E2E | **From memory**; literature agent to confirm |
-| Throughput scaling (∝ 1/N_eff) and all hours | **Assumption/estimate**; re-measured in Stage 4 |
+| Diffusion-LM uses E2E | **Verified** (arXiv 2205.14217, abstract/§ experiments via search, 2026-12-30). It uses E2E text for controllable LM, not MR→text |
+| Throughput scaling (∝ 1/training FLOPs per token pair, ARCH §8.1) and all hours | **Assumption/estimate**; re-measured in Stage 4 |
 | Evaluation-time estimates | **Estimates** |

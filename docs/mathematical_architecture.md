@@ -1,4 +1,4 @@
-# CEPR-Net: Mathematical Architecture (v0.2)
+# CEPR-Net: Mathematical Architecture (v0.2.1)
 
 **Status:** revision of draft v0.1 per `docs/reviews/stage0_review.md` and the binding decisions in `docs/stage1_decisions.md` (D1–D8). Nothing here has been run. Every number is an analytic count or a design target, not an empirical result. Throughput figures marked "est." are FLOP-scaled from the one measurement we have (`experiments/reports/cpu_benchmark.json`) and must be replaced by the Stage 4 measurement (D6).
 
@@ -21,13 +21,13 @@ There is **no autoregressive step anywhere** in CEPR-Net, Vanilla NAT or Mask-Pr
 | D1 scope | Doc refocused on the four components. Hierarchical / iterative / hybrid decoders moved to a compact §11 "Stage 7 configurations" with equations and matching. Branch B/C reduced to one future-work paragraph (§15). |
 | **M4** parameter targets and matching rule conflict | Single rule from D2 adopted everywhere: total trainable params within ±3% of the reference, tied embeddings counted once, matched **only by FFN width** (encoder FFN for encoder-side ablations, decoder FFN for decoder-side). FFN width is changed only when a model would otherwise fall outside ±3%, and then set to minimise \|Δ\|. All counts recomputed by building `torch.nn` modules (§8). The v0.1 "widened control" rule is dropped; variants pay for added parameters by shrinking their own FFN. |
 | D5 / planned vocabulary | Every count recomputed at **V = 4096** (joint BPE), $S_{\max}=T_{\max}=64$. |
-| **m3** idle positional rows / length classes | $T_{\max}$ is now a per-task value; the placeholder is 64 with an explicit recount rule (−256 per removed position per table, −257 per removed length class). $\hat T$ is clamped to the task maximum. |
+| **m3** idle positional rows / length classes | $S_{\max}=T_{\max}=64$, fixed by D9.3, with a recount rule if it ever changes (−256 per removed position per table, −257 per removed length class). $\hat T$ is clamped to $[1,64]$. |
 | **m2** "−24%" for shared Config 3 (should have been −22.1% at $L_{enc}=4$, V=8000) | Percentages now given per model, from the V=4096 recount: shared iterative is **−27.25%** at the recommended reference and is labelled **unmatched** (D2 exception). The other candidate references' values are listed in §8.2. |
 | **M7(a)** Configs 2/4 cannot cache the C-memory K/V | §9 and §11: cross K/V over $M$ is cached across passes; the K/V over the canvas-dependent coarse memory $C$ is **recomputed every pass**, and counted. |
 | **M7(b)** length beam and AR beam missing from FLOPs | FLOPs are stated as a function of $(I,\ell,\text{beam})$; ℓ=3 and AR beam 4 rows added. |
 | **M7(c)** AR needs $T{+}1$ steps | AR FLOPs use $T+1$ steps (EOS). |
 | **M5(a,b)** AR without KV cache; beam in main row | AR FLOPs assume an incremental KV cache for self-attention plus cached cross K/V. The main comparison row is greedy; beam 4 is a separate row (D3). |
-| **M8** H-tests unbudgeted; novelty claims untested | H1–H12 replaced by nine hypotheses mapped one-to-one to ablations A–H plus **H_dis** (§12), each with a controlled comparison, decision rule, priority and seed count. Most are evaluation-only on the same checkpoints. Disagreement-based re-masking (LIT claim 2) is now the central component. A learned stopping head (LIT claim 3) is formalised (§6.5). An optional AR + A2(i) arm addresses LIT claim 1 at the lowest priority. |
+| **M8** H-tests unbudgeted; novelty claims untested | H1–H12 replaced by the directive's ablations A–H (labels per D9.1 since v0.2.1) plus **H_dis** and **H_div** (§12), each with a controlled comparison, decision rule, priority and seed count. Most are evaluation-only on the same checkpoints. Disagreement-based re-masking (LIT claim 2) is now the central component. A learned stopping head (LIT claim 3) is formalised (§6.5). An optional AR + A2(i) arm addresses LIT claim 1 at the lowest priority. |
 | **B1(d)** merge / cut ARCH tests | Training arms beyond the four baselines are reduced to: no-A2, K=1, K∈{3,4}, one diversity arm (conditional), A2(iii) and AR+A2 (optional), listed in priority order so they can be cut from the bottom. |
 | **m1** γ redundant with LN gain | γ removed. Scalar-mix init gives 94.8% of the weight to $H_n$ for $n=3$ (93.2% for $n=4$). |
 | **m4** special tokens; EOS/SEP/UNK at canvas positions | One list of six specials (`[PAD] [UNK] [BOS] [EOS] [MASK] [SEP]`). At valid canvas positions all six are masked for every NAR model, so no implicit length change is possible. |
@@ -40,8 +40,9 @@ There is **no autoregressive step anywhere** in CEPR-Net, Vanilla NAT or Mask-Pr
 | Missed: non-communicating ensemble baseline | §4.4 states exactly what the branches share and do not share; K=1 and the per-branch single decodes serve as the no-ensemble and no-fusion controls. |
 | D4 disagreement measures and validation | §6.1 and §6.8. Token error defined on **gold-length (oracle-length) canvases** (§5.3). |
 | D6 throughput | Reference choice (§8.1) weighs the measured ~800 tok/s; the smaller reference is ~1.4× faster per token (est.). |
+| **v0.2.1 (D9 reconciliation)** | (1) §12 relabelled to the directive's A–H per D9.1 (A/B cross-encoder; C K=1 vs K=2; D/E refinement off/on, with the policy comparison as a sub-study of E; F threshold stopping; G learned stop head; H branch count with K=3 = 3×1, decoder $d_{ff}$ 1367), plus H_dis and H_div. A2(iii) and AR+A2 are supplementary rows. (2) $S_{\max}=T_{\max}=64$ confirmed: every count in §8 and §16 was computed with 64-row positional tables and a 64-class length head (D9.3). (3) §7.1 is the single canonical loss definition, with per-branch terms, weights and per-model variants. §6.5 is the single stop-variant registry (S-fix, S0a/b, S1–S4; post hoc only, never joint). (4) D9.5 split rule stated in §6.6 and the registry. (5) New §16 "Interfaces for methodology". |
 | Coordinator: literature findings (LIT §9) | §6.0 positions component 4 against DualDiffusion [144], CORE [141], stability-weighted decoding [142], Token-Critic [135], RemeDi [138] and PRISM [139], and names JSD as the textbook BALD score. Cheap inference-only controls added (entropy, margin, inter-iteration flip). MC-dropout and an independent ensemble are added as optional, costed controls (§6.4). Controller diagnostics at matched passes (change rate; wrong→right vs right→wrong) in §6.8. JSD between branches logged during training, with a warning about collapse-inducing losses (§6.7). Total = aleatoric + epistemic reported separately, with an ambiguity-churn check (§6.8). |
-| Not resolved here (flagged) | (1) The directive's exact list of ablations A–H is not in the repo; §12 uses a proposed mapping for the orchestrator to confirm. (2) The 60 CPU-hour costing of the run list belongs to METH v1.1. (3) M10 (GLAT/CTC baseline) conflicts with D3's four-baseline list; the AR deep-encoder/shallow-decoder variant is counted here (§8.3) but whether it runs is a METH decision. |
+| Not resolved here (flagged) | (1) Resolved in v0.2.1: §12 uses the D9.1 labels. (2) The 60 CPU-hour costing of the run list belongs to METH v1.1. (3) M10: per D9.6, GLAT/CTC is a reserve row and AR 6+1 is a 1-seed supplementary row (counted in §8.3 and §16). |
 
 ---
 
@@ -82,7 +83,7 @@ SOURCE X (B x S)
 
 | Symbol | Meaning | Reference value |
 |---|---|---|
-| $S, T$ | source length; gold target length (EOS-free) | ≤ $S_{\max}=T_{\max}=64$ (per-task placeholder) |
+| $S, T$ | source length; gold target length (EOS-free) | ≤ $S_{\max}=T_{\max}=64$ BPE tokens (D9.3: training pairs with a longer target are dropped from training only; eval references are never dropped) |
 | $\hat T$ | predicted canvas length | $\in[1,T_{\max}]$ |
 | $d,\ h,\ d_h$ | width, heads, head width | 256, 4, 64 |
 | $d_{ff}$ | FFN inner width (encoder and decoder) | 768 (recommended reference, §8.1) |
@@ -131,11 +132,11 @@ Parameters: $(n+1)+\big(\tfrac{n(n+1)}2-1\big)=$ **9** for $n=3$ (14 for $n=4$).
 - It is numerically safe and needs no new attention, which matters when every run costs hours.
 - It is the floor that any richer mechanism has to beat.
 
-**Is it "communication"? An honest answer.** A2(i) is a learned, **input-independent** weighted sum over depths. It gives every later block and the decoder a direct linear path to every earlier depth (dense connectivity), so information *does* cross depths without passing through the intermediate blocks. But the routing is the same for every token and every sentence: no layer *queries* another. It therefore tests **cross-depth aggregation**, the weakest form of cross-depth communication. A positive result supports "direct access to earlier depths helps NAR". A null result does **not** refute content-dependent cross-depth communication. The hypothesis is worded accordingly (H_A, §12).
+**Is it "communication"? An honest answer.** A2(i) is a learned, **input-independent** weighted sum over depths. It gives every later block and the decoder a direct linear path to every earlier depth (dense connectivity), so information *does* cross depths without passing through the intermediate blocks. But the routing is the same for every token and every sentence: no layer *queries* another. It therefore tests **cross-depth aggregation**, the weakest form of cross-depth communication. A positive result supports "direct access to earlier depths helps NAR". A null result does **not** refute content-dependent cross-depth communication. The hypothesis is worded accordingly (A / B, §12).
 
 ### 3.2 Planned follow-up: gated cross-layer attention, A2(iii)
 
-This is the content-dependent mechanism, compared against A2(i) once the reference exists (H_A′). After each block $l=1..n$:
+This is the content-dependent mechanism, compared against A2(i) once the reference exists (supplementary B′, §12). After each block $l=1..n$:
 $$\mathcal K_l=[H_0+\delta_0;\ \dots;\ H_{l-1}+\delta_{l-1}]\in\mathbb R^{B\times lS\times d},$$
 $$\tilde H_l=H_l+\tanh(\alpha_l)\cdot\mathrm{MHA}^g\big(\mathrm{LN}^q(H_l),\ \mathrm{LN}^{kv}(\mathcal K_l),\ \text{pad}\big),\qquad\alpha_l\big|_{init}=0.$$
 - $\tilde H_l$ replaces $H_l$ as the next block's input. The memory is $M=\mathrm{LN}_{enc}(\tilde H_n)$; there is no scalar mix, so one mechanism is compared at a time.
@@ -145,7 +146,7 @@ $$\tilde H_l=H_l+\tanh(\alpha_l)\cdot\mathrm{MHA}^g\big(\mathrm{LN}^q(H_l),\ \ma
 - Matching (D2, encoder side): the A2(iii) model shrinks its **encoder** FFN from 768 to **596** (count 6,767,423, +0.004%). Unmatched, it would be +3.92%, outside the band.
 - The per-position variant A2(ii) of v0.1 is dropped from the plan (future work).
 
-### 3.3 Ablation A (no cross-encoder)
+### 3.3 Ablation A (no cross-encoder; B is the reference)
 
 This is the same model with $x_l=H_{l-1}$ and $M=\mathrm{LN}_{enc}(H_n)$. Count: 6,767,168 (−9 parameters, −0.0001%). No FFN change is needed: one encoder-FFN unit is $3\times513=1{,}539$ parameters, far larger than the 9-parameter gap and far inside ±3%.
 
@@ -179,7 +180,7 @@ Cost: $K$ head projections per predicted row instead of 1. At V=4096 and $d=256$
 - **Share:** encoder, memory, canvas embedding, positional tables, output head, and the canvas content between passes (the fused argmax is written to one canvas that every branch conditions on).
 - **Do not share:** decoder block weights and the final LN.
 - **Within a pass the branches do not communicate.** Their only interaction is through the shared encoder during training (summed gradients) and through the shared canvas across refinement passes.
-- So CEPR-Net at $I=1$ is a shared-encoder ensemble of $K$ shallow decoders. The K=1×4 model (ablation B) is the matched non-ensemble control, and decoding each branch alone (argmax $p_k$) is the no-fusion control, which costs nothing.
+- So CEPR-Net at $I=1$ is a shared-encoder ensemble of $K$ shallow decoders. The K=1×4 model (ablation C) is the matched non-ensemble control, and decoding each branch alone (argmax $p_k$) is the no-fusion control, which costs nothing.
 
 ### 4.5 Branch diagnostics (reported for every multi-branch model)
 These are computed on valid predicted positions at pass 0 and at a mid pass.
@@ -200,7 +201,7 @@ These are computed on valid predicted positions at pass 0 and at a mid pass.
 
 ### 5.2 Length predictor
 $$\bar m=\frac{\sum_s\mathbb 1[x_s\neq\text{PAD}]M_s}{\sum_s\mathbb 1[x_s\neq\text{PAD}]},\qquad p(T{=}j\mid X)=\mathrm{softmax}(W_{len}\bar m+b_{len})_j,\ j=1..T_{\max}.$$
-- Inference uses $\hat T=\arg\max_j$, clamped to $[1,T_{\max}^{task}]$. With length beam ℓ, the top-ℓ lengths are each clamped, each decoded as its own canvas, and the candidate with the highest mean $\log c$ is selected (the CMLM rule).
+- Inference uses $\hat T=\arg\max_j$, clamped to $[1,T_{\max}]=[1,64]$. With length beam ℓ, the top-ℓ lengths are each clamped, each decoded as its own canvas, and the candidate with the highest mean $\log c$ is selected (the CMLM rule).
 - Length is fixed before any branch runs, so all branches share one position-aligned canvas and refinement never changes length.
 
 ### 5.3 Token error: definition (fixes the length interaction)
@@ -275,7 +276,7 @@ Each policy returns $\mathcal M^{(t)}$ with $|\mathcal M^{(t)}|=n_t$. **Ties** a
 
 - In (d), $\rho_i(\cdot)\in[0,1]$ is the within-sentence normalised rank (rank / $(\hat T-1)$). The primary setting is $w=0.5$, fixed, with no tuning. Rank averaging is used because $d$ and $\kappa$ live on different scales and their distributions shift across passes. A sensitivity check uses $w\in\{0.25,0.75\}$ chosen on val_select only.
 - In (c), report the fraction of selections decided by the tie-break. If branches collapse ($d\equiv0$), (c) silently degenerates to (b), and that must be visible.
-- The two optional controls separate "disagreement among *jointly trained peer branches*" from cheaper (MC-dropout) and stronger (fully independent members) ways of getting a committee. They run only if budget remains after H_C.
+- The two optional controls separate "disagreement among *jointly trained peer branches*" from cheaper (MC-dropout) and stronger (fully independent members) ways of getting a committee. They run only if budget remains after the E-policy sub-study.
 - The policies differ **only** in which positions are chosen. Count, passes, weights and the canvas are identical, so A and FLOPs are equal across (a)–(e) up to the negligible scoring cost.
 
 ### 6.5 Stopping
@@ -294,6 +295,20 @@ $$\psi_b^{(t)}=\Big[\max_id_i,\ \overline{d},\ \max_i\kappa_i,\ \overline{\kappa
 - **Target** (on oracle-length trajectories): $y^{stop}_b{}^{(t)}=\mathbb 1\big[E_b^{(t)}\le E_b^{(I_{\max}-1)}\big]$, where $E_b^{(t)}=\sum_iz_{b,i}^{(t)}$ is the token-error count. In words: stopping now loses nothing relative to running every pass.
 - **Rule:** stop if $q\ge\tau_q$, with $\tau_q$ chosen on val_select by the same criterion as (f).
 
+**Stop-variant registry.** This table is the single authoritative list (D9.4). Every variant stops at $t=I_{\max}-1=7$ or at $n_{t+1}=0$ in any case.
+
+| ID | Type | Rule | Fitted parameters | Fit mode | Fit / tune / compare | Ablation |
+|---|---|---|---|---|---|---|
+| S-fix | fixed schedule | exactly $I$ passes, $I\in\{1,2,4,8\}$ | none | — | — / — / val_eval | D/E; baseline of F, G |
+| S0a | control | no change: $Y^{(t)}_b=Y^{(t-1)}_b$, $t\ge1$ | none | — | — / — / val_eval | F control |
+| S0b | control | mean confidence $\frac1{\hat T}\sum_ic_i\ge\tau_c$ | $\tau_c$ | — | — / val_select / val_eval | F control |
+| S1 | adaptive threshold | $\max_id_i\le\tau$ | $\tau$ | — | — / val_select / val_eval | F |
+| S2 | adaptive threshold | $\frac1{\hat T}\sum_id_i\le\tau$ | $\tau$ | — | — / val_select / val_eval | F |
+| S3 | adaptive threshold | $\max_ie_i\le\tau$ (error head of §6.6) | $\tau$; error head 353 | **post hoc**, decoder frozen | train-split self-generated canvases / val_select / val_eval | F |
+| S4 | learned stop head | $q_b^{(t)}\ge\tau_q$ | $u,u_0$ (9); $\tau_q$ | **post hoc**, decoder frozen | train-split self-generated canvases / val_select / val_eval | G |
+
+**Jointly trained stop or error heads (trained inside the main loop) are not used in any arm.** The reasons are in §6.6. No head ever sends gradient into the encoder or the decoder.
+
 ### 6.6 The learned error head (policy e, stop feature)
 $$e_i=\sigma\big(\mathrm{MLP}(\phi_i)\big),\qquad \mathrm{MLP}:9\to32\to1\ (\text{GELU}),\ \textbf{353 params},$$
 $$\phi_i=\mathrm{sg}\Big[d_i,\ d^{arg}_i,\ u_i,\ \kappa_i,\ a_i,\ t-t_i,\ \tfrac{i}{\hat T},\ \tfrac{\hat T}{T_{\max}},\ \tfrac{t}{I_{\max}}\Big].$$
@@ -302,7 +317,8 @@ $$\phi_i=\mathrm{sg}\Big[d_i,\ d^{arg}_i,\ u_i,\ \kappa_i,\ a_i,\ t-t_i,\ \tfrac
 - **Training mode (decision): post hoc, decoder frozen.** After the CEPR-Net checkpoint is selected, the real inference procedure is run on a hash-selected 20k-sentence subset of the **training split**, at gold length $T$, with the deployed policy (b) or (c) and $I_{\max}=8$. Every $(\phi_i,z_i)$ at every pass for $i\in\mathcal M^{(t)}$ is recorded. The heads are fit on these self-generated canvases (SMART-style data, but no gradient reaches the decoder). The stop head is fit on the same trajectories.
   - *Why not joint training:* during training, canvases are built from gold context by uniform masking, while the head is used on self-generated canvases containing model errors. Joint training would fit the wrong distribution, and if gradients were not stopped it would push the decoder to make its errors easier to detect.
   - *Train-split bias:* training-split error rates are lower than validation error rates. Selection uses only the within-sentence ranking of $e_i$, which is insensitive to a base-rate shift. Every threshold that depends on calibration ($\tau$ in f, $\tau_q$ in g) is tuned on val_select, and the train-vs-val_select error-rate gap is reported.
-- **No reference leakage at inference.** The gold sequence enters only as the training label $z$ and as the canvas length *during head fitting*. At inference the inputs are $\phi$ computed from $\hat T$ and the model's own distributions. Splits: fit on train, tune on val_select, evaluate on val_eval, test once (D5).
+- **No reference leakage at inference.** The gold sequence enters only as the training label $z$ and as the canvas length *during head fitting*. At inference the inputs are $\phi$ computed from $\hat T$ and the model's own distributions.
+- **Splits (D9.5, binding).** Both the error head and the stop head are **fit on self-generated canvases from the training split**. Their thresholds and hyperparameters (τ, τ_q, MLP width, weight decay, epochs) are **tuned on val_select**. Every comparison involving them is **on val_eval**. Test is used once (D5).
 
 ### 6.7 Branch diversity: the critical failure mode
 
@@ -311,7 +327,7 @@ $$\phi_i=\mathrm{sg}\Big[d_i,\ d^{arg}_i,\ u_i,\ \kappa_i,\ a_i,\ t-t_i,\ \tfrac
 2. **Symmetry.** If $\theta_1=\theta_2$ at init and the dropout masks coincide, the gradients are identical forever and $\theta_1(t)=\theta_2(t)$. The only symmetry breakers are init and per-branch stochasticity (dropout, masking).
 3. **Common-mode errors are invisible to $d$.** Write branch logits as $\ell^k=\ell^{sh}+\delta^k$, where $\ell^{sh}$ is the part induced by the shared encoder and the shared canvas. $d$ depends only on the spread of $\{\delta^k\}$. An error caused upstream, such as an encoder misreading or a wrong neighbouring token on the canvas, moves all branches together and gives $d\approx0$ at an erroneous position, while confidence can still be low. So $d$ can detect only branch-specific (decoder-variance) errors. This is the mechanistic reason why disagreement may *lose* to confidence, and it must be stated with the results.
 4. **Where diversity survives.** Away from the optimum (we train for a few epochs at most), independently initialised networks reach different functions that agree where the data constrain them and differ where they do not (deep-ensemble behaviour). That is exactly where epistemic error should concentrate. Whether this holds for 2-block branches with a shared encoder is an **empirical question** answered by §6.8.
-5. **Small committees.** With $K=2$, $d$ is a variance estimate from two samples, so it is noisy. This motivates the K∈{3,4} ablation (G).
+5. **Small committees.** With $K=2$, $d$ is a variance estimate from two samples, so it is noisy. This motivates the branch-count ablation H.
 
 **Diversity sources, ranked by how little they confound the experiment:**
 
@@ -332,7 +348,7 @@ None is used. Under the optional KD condition (D7) the shared distilled target r
 **Protocol.**
 1. Train with source 1 **only**.
 2. Measure and report collapse **first**, before any refinement result: median and mean $d$ at pass 0, $d^{arg}$ overall and on fused-error positions, CKA vs the seed-null, and oracle-minus-fused accuracy.
-3. Pre-registered collapse criterion: $d^{arg}$ on fused-error positions < 2% **or** AUROC($d$) < 0.55 (§6.8). If it fires, it is reported as a finding (D4). Only then is source 2 tried (ablation H), then 3, then 4, each as a separate arm.
+3. Pre-registered collapse criterion: $d^{arg}$ on fused-error positions < 2% **or** AUROC($d$) < 0.55 (§6.8). If it fires, it is reported as a finding (D4). Only then is source 2 tried (H_div), then 3, then 4, each as a separate arm.
 
 ### 6.8 Validation of disagreement as an uncertainty signal (H_dis)
 This runs on val_eval, oracle-length canvases, with the reference checkpoint (3 seeds), using policy (b) as the trajectory generator so that every signal is scored on the same canvases.
@@ -360,8 +376,33 @@ Per batch:
 1. $H$ = encode($X$) with A2(i); $M$ = memory mix.
 2. CMLM uniform masking: per row $n\sim\mathcal U\{1..T\}$; a uniformly random $n$-subset $\mathcal M$ is replaced by `[MASK]`, giving one **shared** canvas for all branches. Under diversity source 2, each branch gets its own canvas instead.
 3. Run all $K$ branches; gather the masked rows before the head.
-4. Loss:
-$$\mathcal L=\frac1K\sum_{k=1}^K\underbrace{\frac1{|\mathcal M|}\sum_{i\in\mathcal M}\mathrm{CE}\big(q^{ls}(y_i),p_k(\cdot\mid i)\big)}_{\mathcal L_k}+\lambda_{len}\,\mathcal L_{len},\qquad\varepsilon_{ls}=0.1,\ \lambda_{len}=0.1.$$
+4. Loss (see the canonical definition below).
+
+### 7.1 Canonical training loss (authoritative per D9.4; METH references this and does not redefine it)
+
+$$\boxed{\ \mathcal L=\sum_{k=1}^{K}w_k\,\mathcal L_k+\lambda_{len}\,\mathcal L_{len}\ }$$
+
+$$\mathcal L_k=\frac{1}{|\mathcal M_k|}\sum_{(b,i)\in\mathcal M_k}\Big[-\sum_{v\in\mathcal V^\circ}q^{ls}_{v}(y_{b,i})\log p_k(v\mid b,i)\Big],\qquad q^{ls}_v(y)=(1-\varepsilon_{ls})\mathbb 1[v=y]+\frac{\varepsilon_{ls}}{|\mathcal V^\circ|},$$
+
+$$\mathcal L_{len}=\frac1B\sum_b-\log p(T_b\mid X_b).$$
+
+- $\mathcal M_k$ is the set of masked valid positions in the batch seen by branch $k$. By default $\mathcal M_k=\mathcal M$, one shared mask. The mean is over all masked tokens in the batch (token-level, not per-sentence).
+- $p_k$ is the restricted softmax over $\mathcal V^\circ$ (§4.2). Label smoothing spreads over $\mathcal V^\circ$ only.
+- **Constants:** $w_k=1/K$ for all $k$, $\varepsilon_{ls}=0.1$, $\lambda_{len}=0.1$.
+
+**There is no other term.** There is no fused-distribution loss, no gate, load-balance, consistency or distillation loss, and no stop or error loss (those heads are fit post hoc, §6.5–§6.6).
+
+| Model | Branch terms | Masking | Other |
+|---|---|---|---|
+| CEPR-Net reference, A (no-A2), H (K=3×1, K=4×1), B′ (A2(iii)) | $K$ terms, $w_k=1/K$ | uniform, shared $\mathcal M$ | $\lambda_{len}=0.1$ |
+| C (K=1×4 + A2), Mask-Predict | 1 term, $w_1=1$ | uniform | $\lambda_{len}=0.1$ |
+| Vanilla NAT | 1 term, $w_1=1$ | 100% ($\mathcal M$ = all valid positions) | $\lambda_{len}=0.1$ |
+| H_div source 2 | $K$ terms, $w_k=1/K$ | **independent** $\mathcal M_k$ per branch | — |
+| H_div source 3 | branch term replaced by $\frac1{|\mathcal M|}\sum_{(b,i)\in\mathcal M}\sum_kw_{b,k}\,\mathrm{CE}_k(b,i)$ with $w_{b,k}=\frac{m_{b,k}}{\sum_{k'}m_{b,k'}}$, $m_{b,k}\sim\mathrm{Bernoulli}(0.75)$, resampled if all are 0 | uniform, shared | — |
+| H_div source 4 | $K$ terms, $w_k=1/K$, $+\ \lambda_{div}\frac1{|\mathcal M|}\sum_{i\in\mathcal M}\max(0,\kappa_0-d_i)$ with $\lambda_{div}=0.01$, $\kappa_0=0.05$ | uniform, shared | — |
+| AR baseline | token CE with $\varepsilon_{ls}=0.1$ over all $T+1$ target positions (incl. `[EOS]`), full vocabulary minus PAD/MASK | teacher forcing | no length head |
+
+Here $\mathrm{CE}_k(b,i)$ is the bracketed term in $\mathcal L_k$.
 
 **Each branch gets its own CE; there is no fused loss.**
 - By Jensen, $-\log\bar p(y)\le\frac1K\sum_k-\log p_k(y)$, so the objective upper-bounds the fused NLL.
@@ -506,7 +547,7 @@ for X, Y, T in loader:                        # Y: (B,Tmax) gold, EOS-free; T: (
 ```
 def generate(X, I, policy, stop=None):
     M = memory(X); kv = cache_cross_kv(M)                     # once, reused by all passes
-    Th = clamp(argmax(len_head(masked_mean(M, X))), 1, Tmax_task)   # (B,)
+    Th = clamp(argmax(len_head(masked_mean(M, X))), 1, Tmax)   # (B,), Tmax = 64
     valid = arange(Tmax)[None] < Th[:, None]                  # (B,Tmax)
     Y = full((B, Tmax), MASK); sel = valid.clone()            # pass 0: everything
     d = zeros(B, Tmax); kap = ones(B, Tmax); age = zeros(B, Tmax)
@@ -575,30 +616,30 @@ $$g_i=\mathrm{softmax}(W_g[\bar H^1_i;\dots;\bar H^K_i]+b_g),\quad W_g=0,\ b_g=0
 
 ---
 
-## 12. Hypotheses mapped to ablations A–H, plus H_dis
+## 12. Hypotheses: the directive's ablations A–H (D9.1), plus H_dis and H_div
 
-**The directive's ablation list A–H is not reproduced anywhere in the repo.** The mapping below is proposed for orchestrator confirmation; it follows the four components in order.
+The labels follow D9.1 exactly. Model definitions are in §3–§7, matched counts in §8.3, and per-model costs in §16.
 
 **Decision rules:**
 - **Screening (1 seed):** advance to 3 seeds if the point estimate favours the component by more than $\delta_{scr}$, the seed std of Mask-Predict measured in Stage 5. Otherwise record it as "not supported at screening".
 - **Final (3 seeds):** the METH criterion: paired cluster-bootstrap 95% CI excludes 0 **and** \|Δ\| > 2× seed std. Holm correction over the final family.
 - All quality comparisons are on val_eval with $\hat T$, at the same token budget, and report params, FLOPs at the I used, $A$, and latency.
 
-| ID | Abl. | Hypothesis | Controlled comparison | Retain if / reject if | Prio. | Seeds | New training? |
+| Label | Comparison (D9.1) | Hypothesis | Controlled comparison (exact models) | Retain if / reject if | Prio. | Seeds | New training? |
 |---|---|---|---|---|---|---|---|
-| **H_dis** | — | Disagreement $d$ predicts token errors better than confidence, or adds to it | §6.8 on oracle-length canvases: AUROC/AUPRC/capture of $d$ vs $\kappa$; $z\sim\kappa+d$ vs $z\sim\kappa$ | Retain $d$ as a signal per the D4 rule (§6.8); reject if both ΔAUROC CIs include 0 or ≤ 2× seed std, or if $\rho\ge0.9$ with no incremental gain. The collapse check (§6.7) is reported first | 1 | 3 (reference seeds) | no |
-| H_A | A | Cross-depth **aggregation** (A2(i)) improves NAR quality | reference vs no-A2 (§8.3), at I∈{1,4}, policy (b); plus the K=1 cell (K1+A2 vs Mask-Predict) from the factorial | Final rule on quality at I=4. Rejection means "aggregation does not help"; it does not mean content-dependent communication fails | 2 | 3 | 1 arm |
-| H_B | B | K=2 parallel branches beat one decoder at equal params and equal $A$ | reference vs K=1×4 (A2 on), both with policy (b), I∈{1,4} | Final rule. FLOPs differ by the K heads (+15%), reported alongside | 3 | 3 | 1 arm |
-| H_C | C | Disagreement-based selection beats confidence and random at equal I and $A$ | policies (a), (b), (c), (d) and controls (b-ent), (b-mar), (b-flip) on the same checkpoint, I∈{2,4,8}, matched passes; repair/damage/change rates (§6.8) | Retain (c) or (d) if it beats (b) **and** the best cheap control by the final rule at I=4; (b) > (a) is a sanity check | 4 | 3 (same checkpoints) | no |
-| H_D | D | Refinement helps, with diminishing returns | same checkpoint, I∈{1,2,4,8}, retained policy | Retain refinement if Q(4) > Q(1) by the final rule; diminishing returns if Q(8)−Q(4) < Q(4)−Q(1) | 5 | 3 (same) | no |
-| H_F | F | Adaptive stopping saves ≥ 30% of passes at ≤ δ quality loss vs fixed $I_{\max}=8$ | (f) thresholds on max $d$, mean $d$, max $e$; (g) learned stop head; vs no-change and mean-confidence controls | Retain the rule with the fewest mean passes that meets the quality constraint on val_eval; reject if none saves ≥ 30% | 6 | 3 (same) | no (post-hoc heads) |
-| H_E | E | Learned selection (error head) beats the best heuristic policy | (e) vs best of (b), (c), (d), same checkpoint and count | Final rule on quality at I=4, and AUROC($e$) > best heuristic AUROC (§6.8) | 7 | 3 (same) | no (post-hoc head) |
-| H_G | G | More branches give a more informative $d$ and better quality | K∈{1,2,4} at $K L_b=4$; K=3×1 matched by FFN | Screening rule on quality and on AUROC($d$). The per-branch-depth confound is reported | 8 | 1 | 2 arms (K=4×1, K=3×1) |
-| H_H | H | A diversity source raises AUROC($d$) without hurting quality | reference (source 1) vs per-branch masking (source 2) | Screening on AUROC($d$) and quality. **Conditional:** run only if the collapse criterion fires or H_dis fails; if collapse fires, promote to priority 2 | 9 | 1 | 1 arm |
-| H_A′ | A (follow-up) | Content-dependent cross-depth attention beats aggregation | A2(iii) (encoder $d_{ff}$ 596) vs reference | Screening rule; advance only if H_A is retained or inconclusive | 10 | 1 | 1 arm |
-| H_A^AR | A (optional) | A2(i) helps NAR more than AR | (AR+A2 − AR) vs (reference − no-A2) | Screening; difference of differences | 11 | 1 | 1 arm |
+| **H_dis** | disagreement-vs-error validation | Disagreement $d$ predicts token errors better than confidence, or adds to it | §6.8 on oracle-length canvases: AUROC, AUPRC, rejection/capture curves of $d$ vs $\kappa$; $z\sim\kappa+d$ vs $z\sim\kappa$ | Retain $d$ as a signal per the D4 rule (§6.8). Reject if both ΔAUROC CIs include 0 or are ≤ 2× seed std, or if $\rho\ge0.9$ with no incremental gain. The collapse check (§6.7) is reported first | 1 | 3 (reference seeds) | no |
+| **A / B** | encoder without (A) vs with (B) cross-encoder communication | Cross-depth **aggregation** (A2(i)) improves NAR quality | no-A2 (6,767,168) vs reference (6,767,177), I∈{1,4}, policy (b); plus the K=1 cell (K=1×4+A2 vs Mask-Predict) from the factorial (§8.3) | Final rule on quality at I=4. Rejection means "aggregation does not help", not that content-dependent communication fails (§3.1) | 2 | 3 | 1 arm |
+| **C** | single decoder K=1×4 vs parallel K=2×2 | Parallel branches beat one decoder at equal params and equal $A$ | K=1×4 + A2 (6,766,665) vs reference, both with policy (b), I∈{1,4} | Final rule. FLOPs differ by the K heads (+15%), reported alongside | 3 | 3 | 1 arm |
+| **D / E** | no refinement (D: I=1) vs disagreement-guided refinement (E: I∈{2,4,8}) | Refinement guided by $d$ improves quality, with diminishing returns | reference checkpoint: I=1 vs policy (c) at I∈{2,4,8} | Retain refinement if Q(4) > Q(1) by the final rule; diminishing returns if Q(8)−Q(4) < Q(4)−Q(1) | 4 | 3 (same checkpoints) | no |
+| E-policy (sub-study of E) | selection policy at matched forward passes | Disagreement-based selection beats confidence, random and the cheap controls; the learned error head beats the best heuristic | policies (a), (b), (c), (d), (e), (b-ent), (b-mar), (b-flip) on the same checkpoint and count schedule, I∈{2,4,8}; change/repair/damage rates (§6.8) | Retain (c) or (d) if it beats (b) **and** the best cheap control by the final rule at I=4. Retain (e) if it beats the best heuristic by the final rule and AUROC($e$) > best heuristic AUROC. (b) > (a) is a sanity check | 4 | 3 (same) | no (post-hoc head, §6.6) |
+| **F** | fixed refinement schedule vs adaptive refinement (threshold stopping) | Threshold stopping saves ≥ 30% of passes at ≤ δ quality loss vs fixed $I_{\max}=8$ | stop variants S1–S3 (§6.5) vs fixed $I_{\max}=8$; controls S0a (no-change) and S0b (mean confidence) | Retain the variant with the fewest mean passes that meets the quality constraint on val_eval; reject if none saves ≥ 30% | 5 | 3 (same) | no |
+| **G** | fixed stopping (fixed I) vs learned stop head | The learned stop head S4 matches fixed-$I_{\max}$ quality with fewer passes | S4 (§6.5) vs fixed $I_{\max}=8$, and vs the best of S1–S3 | Same quality constraint as F; retain S4 if its mean passes are lower than the best threshold rule's, by bootstrap CI | 6 | 3 (same) | no (post-hoc head) |
+| **H** | branch count K∈{1,2,3,4}, 4 total decoder blocks where possible | More branches give a more informative $d$ and better quality | K=1×4 (6,766,665), K=2×2 (reference), **K=3×1 with decoder $d_{ff}$ = 1367 (6,767,438)**, K=4×1 (6,768,201) | Screening rule on quality and on AUROC($d$). The per-branch-depth confound is reported | 7 | 1 | 2 arms (K=3×1, K=4×1); K=1 and K=2 reused |
+| **H_div** | diversity mechanisms (only if collapse is observed) | A diversity source raises AUROC($d$) without hurting quality | reference (source 1) vs source 2 (per-branch masking), then 3, then 4 (§6.7) | Screening on AUROC($d$) and quality. **Conditional:** runs only if the collapse criterion fires, and is then promoted to priority 2 | cond. | 1 | 1 arm per source |
+| Suppl. B′ | A2(iii) vs A2(i) | Content-dependent cross-depth attention beats aggregation | A2(iii), encoder $d_{ff}$ 596 (6,767,423) vs reference | Screening rule; advance only if A/B is retained or inconclusive | 8 | 1 | 1 arm |
+| Suppl. A/B-AR | AR ± A2(i) (optional) | A2(i) helps NAR more than AR | (AR+A2 − AR) vs (reference − no-A2) | Screening; difference of differences | 9 | 1 | 1 arm |
 
-Training arms beyond the baselines and the reference: no-A2 (×3), K=1 (×3), K=4×1, K=3×1, A2(iii), and optionally per-branch masking and AR+A2. That is **7–10 runs** at ~2.5 CPU-h per 10M tokens (est.). Everything else is evaluation on existing checkpoints. METH v1.1 owns the CPU-hour total and the cut line.
+Training arms beyond the baselines and the reference: no-A2 (×3), K=1×4+A2 (×3), K=3×1, K=4×1, A2(iii), and optionally AR+A2. That is **8–9 runs**, plus H_div arms only on collapse, at ~2.5 CPU-h per 10M tokens (est.). Everything else is evaluation on existing checkpoints. METH v1.1 owns the CPU-hour total and the cut line.
 
 ---
 
@@ -626,12 +667,12 @@ Training arms beyond the baselines and the reference: no-A2 (×3), K=1 (×3), K=
 
 | # | Failure | Signal | Response |
 |---|---|---|---|
-| F1 | Branch collapse | $d^{arg}$ on errors < 2%, CKA ≥ seed-null, AUROC($d$) < 0.55 | Report as a finding; then diversity sources 2 → 3 → 4 (H_H) |
+| F1 | Branch collapse | $d^{arg}$ on errors < 2%, CKA ≥ seed-null, AUROC($d$) < 0.55 | Report as a finding; then diversity sources 2 → 3 → 4 (H_div) |
 | F2 | $d$ only mirrors confidence | $\rho(d,\kappa)\ge0.9$, no incremental ΔAUROC | Keep (b) as the default; report the negative result |
 | F3 | Common-mode errors | errors with low $d$ but high $\kappa$ | Report the error breakdown by ($d$, $\kappa$) quadrant (§6.7, point 3) |
 | F4 | Mode mixing from token-level fusion | fused repetition rate > per-branch rates | Report; Stage 7 gate variant; single-branch decodes |
 | F5 | Length errors dominate | length accuracy, $|\hat T-T|$ histogram | Length beam ℓ=3 as a reported variant (FLOPs ×ℓ on the decoder side) |
-| F6 | Refinement oscillation or no gain | token flips per pass, quality flat in I | Report; H_D decides |
+| F6 | Refinement oscillation or no gain | token flips per pass, quality flat in I | Report; D / E decides |
 | F7 | Over-eager stopping | passes drop and quality drops | δ-constrained threshold selection on val_select |
 | F8 | A2(i) stays at identity / A2(iii) gate stays shut | traces of $a_{l,k}$, $\alpha$, $\tanh(\alpha_l)$ | Report as a negative result; do not force |
 | F9 | CPU OOM | RSS | ≤ 4k target tokens per batch; gather-then-head |
@@ -642,6 +683,42 @@ Training arms beyond the baselines and the reference: no-A2 (×3), K=1 (×3), K=
 ## 15. Future work (suspended per D1)
 
 Branch B (hierarchical parallel generation), Branch C (independent cooperative generation), multimodal extensions, merging small language models, and the per-position cross-layer attention A2(ii) are suspended. Of the v0.1 material, only the decoder configurations kept in §11 remain active. The rest can be revived from the v0.1 draft in version control if the active study finishes within budget.
+
+---
+
+## 16. Interfaces for methodology
+
+METH v1.1 costs its budget from this table.
+
+**Conventions:**
+- Params are exact `torch.nn` counts at V=4096, $S_{\max}=T_{\max}=64$, $d=256$, $h=4$, with the encoder $d_{ff}=768$ unless noted.
+- $A_{pass}$ is decoder-block evaluations per pass, so $A=I\cdot A_{pass}$.
+- GFLOPs per sentence are at $S=T=32$, ℓ=1, with cross K/V cached, the head applied only to re-predicted rows, and the linear count schedule.
+- Multiply by ℓ on the decoder side for a length beam. The FLOP terms scale roughly linearly in $T$, apart from the attention terms.
+- Script: `C:\Users\Dell\AppData\Local\Temp\claude\s\871868518532\scratchpad\iface.py`.
+
+| Model id | Definition | Params | Δ% vs ref | $A_{pass}$ | GFLOPs I=1 | I=4 | I=8 |
+|---|---|---|---|---|---|---|---|
+| `cepr_ref` | A2(i), K=2×2 (also ablation B) | 6,767,177 | — | 4 | 0.508 | 1.341 | 2.452 |
+| `cepr_noA2` | ablation A | 6,767,168 | −0.000 | 4 | 0.508 | 1.341 | 2.451 |
+| `cepr_K1` | ablation C: K=1×4 + A2(i) | 6,766,665 | −0.008 | 4 | 0.440 | 1.171 | 2.146 |
+| `cepr_K3` | ablation H: K=3×1, decoder $d_{ff}$=1367 | 6,767,438 | +0.004 | 3 | 0.574 | 1.528 | 2.800 |
+| `cepr_K4` | ablation H: K=4×1 | 6,768,201 | +0.015 | 4 | 0.644 | 1.681 | 3.063 |
+| `cepr_a2iii` | suppl. B′: A2(iii), encoder $d_{ff}$=596 | 6,767,423 | +0.004 | 4 | 0.548 | 1.381 | 2.491 |
+| `nat` | Vanilla NAT: K=1×4, no A2, 100% masking | 6,766,656 | −0.008 | 4 | 0.440 | — | — |
+| `mask_predict` | K=1×4, no A2, uniform masking | 6,766,656 | −0.008 | 4 | 0.440 | 1.171 | 2.146 |
+| `ar` | 3 enc + 4 causal dec, KV cache | 6,750,208 | −0.251 | — | greedy 0.446 (33 steps) | beam 4: 1.296 | — |
+| `ar_a2` | AR + A2(i) (optional) | 6,750,217 | −0.251 | — | greedy 0.446 | — | — |
+| `ar_6_1` | AR 6 enc + 1 dec, encoder $d_{ff}$=1031 (suppl., 1 seed) | 6,768,682 | +0.022 | — | greedy 0.441 | — | — |
+| `s7_hier` | Stage 7 hierarchical 2c+2f | 6,771,785 | +0.068 | 4 (2 on slots) | 0.366 | 0.874 | 1.551 |
+| `s7_iter` | Stage 7 iterative unshared 2×2 | 6,767,177 | 0.000 | 4 | 0.440 | 1.171 | 2.146 |
+| `s7_iter_shared` | Stage 7 iterative shared 2 blk × 2 (**unmatched**) | 4,922,953 | −27.25 | 4 | 0.440 | 1.171 | 2.146 |
+| `s7_hybrid` | Stage 7 hybrid 2c + 2×1 fine | 6,772,297 | +0.076 | 4 (2 on slots) | 0.434 | 1.044 | 1.857 |
+| `s7_gated` | Stage 7 gated fusion, K=2×2 | 6,768,203 | +0.015 | 4 | 0.508 | 1.341 | 2.452 |
+
+**Post-hoc heads** (not training runs): error head 353 params, stop head 9 params. Fitting cost is one inference trajectory at $I_{\max}=8$ over 20k training sentences, about 20k × 2.45 GFLOPs ≈ 49 TFLOPs. Head fitting itself is negligible.
+
+**Training cost.** Use the estimated tok/s of §8.1 (~1,120 tok/s for `cepr_ref`), scaled per model by its training FLOPs per token pair. Replace these with Stage 4 measurements before any long run (D6).
 
 ---
 
