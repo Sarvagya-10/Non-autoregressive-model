@@ -7,8 +7,8 @@
   "threads": 8,
   "exp_id": "C1_label_pilot",
   "git": {
-    "commit": "0cb0eaf0ede9cd1280dce99041efd3cd75220f2c",
+    "commit": "2dae7936c1ee681b9be45df17b8b430f6c0b1df4",
     "branch": "feature/stage3-cepr-core",
-    "dirty": false
+    "dirty": true
   }
 }
